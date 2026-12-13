@@ -23,6 +23,8 @@ jobs:
         run: chmod +x ./gradlew
       - name: build
         run: ./gradlew build
+      - name: Remove sources jar
+        run: rm -f build/libs/*-sources.jar
       - name: capture build artifacts
         uses: actions/upload-artifact@v7
         with:
@@ -35,5 +37,4 @@ jobs:
           name: "Enchantment Order Tool ${{ github.ref_name }}"
           files: |
             build/libs/*.jar
-            !build/libs/*-sources.jar
           generate_release_notes: true
