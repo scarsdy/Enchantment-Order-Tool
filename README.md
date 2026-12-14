@@ -57,8 +57,8 @@ This mod is a Java port of [Minecraft Enchantment Ordering Tool](https://iamcal.
 This project targets **Minecraft 26.4** with **Fabric Loom 1.19** and **Gradle 9.8.2**.
 
 ```bash
-git clone [https://github.com/scarsdy/Enchament-Ordering-Tool.git](https://github.com/scarsdy/Enchament-Ordering-Tool.git)
-cd Enchament-Ordering-Tool
+git clone [https://github.com/scarsdy/Enchantment-Order-Tool.git](https://github.com/scarsdy/Enchantment-Order-Tool.git)
+cd Enchantment-Order-Tool
 ./gradlew build
 ```
 The compiled mod jar will be generated in build/libs/.
