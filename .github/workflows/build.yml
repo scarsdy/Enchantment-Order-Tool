@@ -21,6 +21,8 @@ jobs:
           distribution: 'microsoft'
       - name: make gradle wrapper executable
         run: chmod +x ./gradlew
+      - name: apply code style fix
+        run: ./gradlew spotlessApply
       - name: build
         run: ./gradlew build
       - name: Remove sources jar

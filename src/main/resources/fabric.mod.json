@@ -15,10 +15,10 @@
 	"environment": "client",
 	"entrypoints": {
 		"main": [
-			"by.scarsdy.enchamentordertool.EnchantmentOrderTool"
+			"by.scarsdy.enchantmentordertool.EnchantmentOrderTool"
 		],
 		"client": [
-			"by.scarsdy.enchamentordertool.client.EnchantmentOrderToolClient"
+			"by.scarsdy.enchantmentordertool.client.EnchantmentOrderToolClient"
 		]
 	},
 	"depends": {

@@ -17,6 +17,7 @@ This mod is a Java port of [Minecraft Enchantment Ordering Tool](https://iamcal.
 - **Two optimization modes**:
   - **Least XP** — minimizes total experience spent across all anvil steps.
   - **Min Penalty** — minimizes the final prior work penalty.
+- **Exact-search limits**: up to 10 enchantments by default, or 14 when the **11–14** option is enabled (The exact search is exponential, so larger selections are rejected rather than risking an unresponsive client.)
 - **All 25 items & 43 enchantments** supported by category (**Armor**, **Weapons**, **Tools**, **Utility / Book**).
 - **Practical and easy GUI**:
   - Live search bars for both items and enchantments.
@@ -24,10 +25,12 @@ This mod is a Java port of [Minecraft Enchantment Ordering Tool](https://iamcal.
   - Interactive numeral level pills (`I`–`V`) and conflict dimming.
   - Selected enchantments tray with clickable chips to remove entries quickly.
   - Visual scrollbars and native UI/anvil/XP sound feedback.
+  - Tooltips to help users understand the purpose of each function.
   - **Step-by-step cards**: click any step to check it off as you finish it on the anvil. Once all steps are checked off, the checklist automatically resets, ready for your next use.
 - **Persistent state**: your selected item, enchantments, calculated plan, and completed steps stay saved when you close and reopen the screen.
 - **Anvil integration**: adds a compact **Order** button right next to the vanilla Anvil GUI.
 - Works in singleplayer and multiplayer servers without server-side installation.
+- Support for translations
 
 ---
 
@@ -48,7 +51,7 @@ This mod is a Java port of [Minecraft Enchantment Ordering Tool](https://iamcal.
 2. Search or scroll to pick the **item to enchant** on the left.
 3. Choose your desired **enchantments and levels** in the center list (incompatible choices dim automatically unless you toggle **Incompat.**).
 4. Choose **Least XP** or **Min Penalty** on the right, and click **Calculate Optimal Order**.
-5. Follow the steps and click each card to mark it complete. 
+5. Follow the steps and click each card to mark it complete.
 
 ---
 

@@ -1,3 +1,3 @@
-package by.scarsdy.enchamentordertool.optimizer;
+package by.scarsdy.enchantmentordertool.optimizer;
 
 public record EnchantmentEntry(String id, int level) {}
