@@ -52,5 +52,7 @@
   "gui.enchantment-order-tool.error.unknown": "Se produjo un error desconocido.",
   "gui.enchantment-order-tool.scan": "Escanear",
   "gui.enchantment-order-tool.tooltip.scan": "Detecta objetos y libros encantados de tu inventario. También detecta tus niveles de experiencia.",
-  "gui.enchantment-order-tool.scan.xp_status": "Tu XP: %s / %s niveles"
+  "gui.enchantment-order-tool.scan.xp_status": "Tu XP: %s / %s niveles",
+  "gui.enchantment-order-tool.overlay.step": "Paso %s/%s",
+  "gui.enchantment-order-tool.overlay.cost": "%s niveles"
 }

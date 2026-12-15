@@ -1,5 +1,6 @@
 package by.scarsdy.enchantmentordertool.client;
 
+import by.scarsdy.enchantmentordertool.client.gui.AnvilOverlayRenderer;
 import by.scarsdy.enchantmentordertool.client.gui.EnchantmentOrderScreen;
 import by.scarsdy.enchantmentordertool.client.scanner.AnvilProgressTracker;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -43,7 +44,7 @@ public class EnchantmentOrderToolClient implements ClientModInitializer {
 
     // Add a compact "Order" button right next to the vanilla Anvil GUI
     ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
-      if (screen instanceof AnvilScreen) {
+      if (screen instanceof AnvilScreen anvilScreen) {
         int guiLeft = (scaledWidth - 176) / 2;
         int guiTop = (scaledHeight - 166) / 2;
         Button btn =
@@ -56,6 +57,9 @@ public class EnchantmentOrderToolClient implements ClientModInitializer {
                         Component.translatable("gui.enchantment-order-tool.anvil_button_tooltip")))
                 .build();
         Screens.getWidgets(screen).add(btn);
+
+        ScreenEvents.afterExtract(screen)
+            .register((scr, graphics) -> AnvilOverlayRenderer.render(anvilScreen, graphics));
       }
     });
   }

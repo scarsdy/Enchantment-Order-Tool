@@ -52,5 +52,7 @@
   "gui.enchantment-order-tool.error.unknown": "An unknown error occurred.",
   "gui.enchantment-order-tool.scan": "Scan",
   "gui.enchantment-order-tool.tooltip.scan": "Detect items and enchanted books from your inventory. Also detects your XP levels",
-  "gui.enchantment-order-tool.scan.xp_status": "Your XP: %s / %s lvls"
+  "gui.enchantment-order-tool.scan.xp_status": "Your XP: %s / %s levels",
+  "gui.enchantment-order-tool.overlay.step": "Step %s/%s",
+  "gui.enchantment-order-tool.overlay.cost": "%s levels"
 }

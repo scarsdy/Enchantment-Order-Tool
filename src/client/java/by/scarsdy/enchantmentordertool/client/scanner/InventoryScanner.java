@@ -207,7 +207,7 @@ public final class InventoryScanner {
     }
   }
 
-  private static String resolveEnchantableItemId(ItemStack stack) {
+  public static String resolveEnchantableItemId(ItemStack stack) {
     if (stack.isEmpty() || stack.is(Items.BOOK) || stack.is(Items.ENCHANTED_BOOK)) {
       return null;
     }
