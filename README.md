@@ -4,14 +4,28 @@ A client-side Minecraft Fabric mod which allows you to calculate the **optimal**
 
 This mod is a Java port of [Minecraft Enchantment Ordering Tool](https://iamcal.github.io/enchant-order/) by **Cal Henderson** for a more **convenient** and **practical** experience without having to leave the game. For more information about how the tool works, check the source code: [enchant-order](https://github.com/iamcal/enchant-order).
 
-<img width="1358" height="687" alt="2026-12-13_18 40 12" src="https://github.com/user-attachments/assets/7451c8df-44b6-41c5-8758-8e4bcc7c8d86" />
+<img width="1358" height="687" alt="2026-12-15_16 18 13" src="https://github.com/user-attachments/assets/6a90e661-8899-4269-aa2c-13b57b2f0a6a" />
 
-<img width="1358" height="687" alt="2026-12-14_22 04 06" src="https://github.com/user-attachments/assets/0e5dcb0b-c7ad-4613-aa24-ff2a71108ba3" />
+---
+<img width="1358" height="687" alt="2026-12-15_16 19 00" src="https://github.com/user-attachments/assets/45c0e84f-a556-447c-b787-c9fa31016bc0" />
 
-<img width="1358" height="687" alt="2026-12-14_22 05 58" src="https://github.com/user-attachments/assets/4e45013e-01fa-4293-8044-8c0ff4bd99ac" />
+---
+
+<img width="1358" height="687" alt="2026-12-15_16 19 16" src="https://github.com/user-attachments/assets/469b30b1-5ca9-4b35-aec5-8eb8742d1c99" />
+
+---
+
+<img width="1358" height="687" alt="2026-12-15_16 19 38" src="https://github.com/user-attachments/assets/3bcaa775-61d5-4307-a1ab-f9d62f2fcd1d" />
+
+---
+
+<img width="1358" height="687" alt="2026-12-15_16 19 54" src="https://github.com/user-attachments/assets/663f08f8-942e-447e-935a-5b2a822adc7b" />
+
+
 
 
 ---
+
 
 ## Features
 
@@ -20,6 +34,9 @@ This mod is a Java port of [Minecraft Enchantment Ordering Tool](https://iamcal.
   - **Min Penalty** — minimizes the final prior work penalty.
 - **Exact-search limits**: up to 10 enchantments by default, or 14 when the **11–14** option is enabled (The exact search is exponential, so larger selections are rejected rather than risking an unresponsive client.)
 - **All 25 items & 43 enchantments** supported by category (**Armor**, **Weapons**, **Tools**, **Utility / Book**).
+- **Inventory Scanner & XP tracker**:
+  - Click **Scan** to detect your enchantable gear (prioritizing items already in progress over finished or unstarted gear), compatible enchanted books from your inventory, and your current XP level.
+  - Displays remaining required XP levels, updating automatically as you complete steps.
 - **Practical and easy GUI**:
   - Live search bars for both items and enchantments.
   - Minecraft item and enchanted book icons throughout the lists and merge steps.
@@ -27,9 +44,12 @@ This mod is a Java port of [Minecraft Enchantment Ordering Tool](https://iamcal.
   - Selected enchantments tray with clickable chips to remove entries quickly.
   - Visual scrollbars and native UI/anvil/XP sound feedback.
   - Tooltips to help users understand the purpose of each function.
-  - **Step-by-step cards**: click any step to check it off as you finish it on the anvil. Once all steps are checked off, the checklist automatically resets, ready for your next use.
+  - **Automatic steps tracking**: merge steps are checked off automatically with a green highlight and sound as you combine them on the anvil. Once all steps are finished, the planner resets automatically for your next use.
+- **Anvil integration and overlay***:
+  - Adds a compact **Order** button right next to the Anvil GUI.
+  - Displays a **step card** alongside the anvil showing the next pending step, icons, and XP cost.
+  - Highlights matching items and enchantments directly in your inventory and the target anvil slots.
 - **Persistent state**: your selected item, enchantments, calculated plan, and completed steps stay saved when you close and reopen the screen.
-- **Anvil integration**: adds a compact **Order** button right next to the vanilla Anvil GUI.
 - Works in singleplayer and multiplayer servers without server-side installation.
 - Support for translations
 
@@ -50,10 +70,9 @@ This mod is a Java port of [Minecraft Enchantment Ordering Tool](https://iamcal.
 
 1. Press **`O`** in-game (customizable in *Options → Controls → Key Binds*), or open an **Anvil** and click the **Order** button.
 2. Search or scroll to pick the **item to enchant** on the left.
-3. Choose your desired **enchantments and levels** in the center list (incompatible choices dim automatically unless you toggle **Incompat.**).
-4. Choose **Least XP** or **Min Penalty** on the right, and click **Calculate Optimal Order**.
-5. Follow the steps and click each card to mark it complete.
-
+3. Choose your desired **enchantments and levels** in the center list or click **Scan** to auto-load your gear/tools and books from your inventory.
+4. Choose **Least XP** or **Min Penalty** on the right, and click **Calculate Optimal Order** (if not already calculated by Scan).
+5. Close the GUI (x) and open the **Anvil** and follow the step card and highlighted inventory slots—each step until you finish to combine all your books.
 ---
 
 ## Building from Source
