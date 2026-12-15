@@ -6,8 +6,9 @@ This mod is a Java port of [Minecraft Enchantment Ordering Tool](https://iamcal.
 
 <img width="1358" height="687" alt="2026-12-13_18 40 12" src="https://github.com/user-attachments/assets/7451c8df-44b6-41c5-8758-8e4bcc7c8d86" />
 
-<img width="1358" height="687" alt="2026-12-13_18 38 19" src="https://github.com/user-attachments/assets/32c8c7fa-b6ae-4369-8cca-8766ee468f74" />
+<img width="1358" height="687" alt="2026-12-14_22 04 06" src="https://github.com/user-attachments/assets/0e5dcb0b-c7ad-4613-aa24-ff2a71108ba3" />
 
+<img width="1358" height="687" alt="2026-12-14_22 05 58" src="https://github.com/user-attachments/assets/4e45013e-01fa-4293-8044-8c0ff4bd99ac" />
 
 
 ---
