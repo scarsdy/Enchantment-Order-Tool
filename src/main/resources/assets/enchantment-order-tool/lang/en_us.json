@@ -49,5 +49,8 @@
   "gui.enchantment-order-tool.error.too_expensive_base": "The initial merge exceeds 39 levels.",
   "gui.enchantment-order-tool.error.too_expensive_order": "No valid merge order stays within the 39-level limit.",
   "gui.enchantment-order-tool.error.no_order_found": "No valid merge order could be found.",
-  "gui.enchantment-order-tool.error.unknown": "An unknown error occurred."
+  "gui.enchantment-order-tool.error.unknown": "An unknown error occurred.",
+  "gui.enchantment-order-tool.scan": "Scan",
+  "gui.enchantment-order-tool.tooltip.scan": "Detect items and enchanted books from your inventory. Also detects your XP levels",
+  "gui.enchantment-order-tool.scan.xp_status": "Your XP: %s / %s lvls"
 }

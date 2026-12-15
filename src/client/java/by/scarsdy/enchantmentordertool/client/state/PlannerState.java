@@ -1,6 +1,9 @@
 package by.scarsdy.enchantmentordertool.client.state;
 
+import by.scarsdy.enchantmentordertool.client.scanner.InventoryScanner.ScanSnapshot;
+import by.scarsdy.enchantmentordertool.data.EnchantmentData;
 import by.scarsdy.enchantmentordertool.optimizer.EnchantmentEntry;
+import by.scarsdy.enchantmentordertool.optimizer.EnchantmentOptimizer;
 import by.scarsdy.enchantmentordertool.optimizer.OptimizationResult;
 import by.scarsdy.enchantmentordertool.optimizer.OptimizeMode;
 import java.util.*;
@@ -28,6 +31,9 @@ public final class PlannerState {
   public final Set<Integer> completedSteps = new HashSet<>();
   public boolean isCalculating = false;
 
+  public int playerExperienceLevel = 0;
+  public int lastScannedBooks = 0;
+
   private long revision;
   private long calculationSequence;
 
@@ -43,6 +49,7 @@ public final class PlannerState {
     if (!Objects.equals(this.selectedItemId, itemId)) {
       this.selectedItemId = itemId;
       this.selectedEnchantLevels.clear();
+      this.lastScannedBooks = 0;
       markDirty();
     }
   }
@@ -69,13 +76,58 @@ public final class PlannerState {
   }
 
   public void clearSelection() {
+    boolean hadScanState = lastScannedBooks != 0;
     if (!selectedEnchantLevels.isEmpty()
         || lastResult != null
         || !completedSteps.isEmpty()
-        || isCalculating) {
+        || isCalculating
+        || hadScanState) {
       selectedEnchantLevels.clear();
+      lastScannedBooks = 0;
       markDirty();
     }
+  }
+
+  public int applyScan(ScanSnapshot snapshot) {
+    this.playerExperienceLevel = snapshot.playerExperienceLevel();
+    this.lastScannedBooks = snapshot.scannedBookCount();
+
+    if (snapshot.detectedItemId() != null) {
+      this.selectedItemId = snapshot.detectedItemId();
+    }
+
+    selectedEnchantLevels.clear();
+    Set<String> allowedIds = new HashSet<>();
+    for (var def : EnchantmentData.getCompatibleEnchants(selectedItemId, allowIncompatible)) {
+      allowedIds.add(def.id());
+    }
+
+    int maxAllowed = EnchantmentOptimizer.MAXIMUM_EXACT_ENCHANTMENTS;
+    for (Map.Entry<String, Integer> entry : snapshot.bookEnchants().entrySet()) {
+      if (selectedEnchantLevels.size() >= maxAllowed) break;
+
+      String enchantId = entry.getKey();
+      int level = entry.getValue();
+      if (!allowedIds.contains(enchantId)) continue;
+
+      int existingLevel = snapshot.itemEnchants().getOrDefault(enchantId, 0);
+      if (existingLevel >= level) continue;
+
+      if (!allowIncompatible && hasConflictWithSelection(enchantId)) continue;
+      selectedEnchantLevels.put(enchantId, level);
+    }
+
+    markDirty();
+    return selectedEnchantLevels.size();
+  }
+
+  private boolean hasConflictWithSelection(String candidateId) {
+    for (String chosenId : selectedEnchantLevels.keySet()) {
+      if (EnchantmentData.areIncompatible(chosenId, candidateId)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Invalidates displayed and in-flight work after an input change. */

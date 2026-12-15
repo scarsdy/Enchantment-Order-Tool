@@ -49,5 +49,8 @@
   "gui.enchantment-order-tool.error.too_expensive_base": "La combinación inicial supera los 39 niveles.",
   "gui.enchantment-order-tool.error.too_expensive_order": "Ningún orden válido de combinación respeta el límite de 39 niveles.",
   "gui.enchantment-order-tool.error.no_order_found": "No se encontró ningún orden válido de combinación.",
-  "gui.enchantment-order-tool.error.unknown": "Se produjo un error desconocido."
+  "gui.enchantment-order-tool.error.unknown": "Se produjo un error desconocido.",
+  "gui.enchantment-order-tool.scan": "Escanear",
+  "gui.enchantment-order-tool.tooltip.scan": "Detecta objetos y libros encantados de tu inventario. También detecta tus niveles de experiencia.",
+  "gui.enchantment-order-tool.scan.xp_status": "Tu XP: %s / %s niveles"
 }

@@ -1,6 +1,7 @@
 package by.scarsdy.enchantmentordertool.client;
 
 import by.scarsdy.enchantmentordertool.client.gui.EnchantmentOrderScreen;
+import by.scarsdy.enchantmentordertool.client.scanner.AnvilProgressTracker;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -32,6 +33,7 @@ public class EnchantmentOrderToolClient implements ClientModInitializer {
             KeyMappingContext.IN_GAME);
 
     ClientTickEvents.END_CLIENT_TICK.register(client -> {
+      AnvilProgressTracker.tick(client);
       while (openPlannerKey.consumeClick()) {
         if (client.gui.screen() == null) {
           client.gui.setScreen(new EnchantmentOrderScreen(null));

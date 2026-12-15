@@ -1,5 +1,6 @@
 package by.scarsdy.enchantmentordertool.client.gui;
 
+import by.scarsdy.enchantmentordertool.client.scanner.InventoryScanner;
 import by.scarsdy.enchantmentordertool.client.state.PlannerState;
 import by.scarsdy.enchantmentordertool.data.EnchantmentData;
 import by.scarsdy.enchantmentordertool.data.EnchantmentData.EnchantDef;
@@ -70,6 +71,9 @@ public class EnchantmentOrderScreen extends Screen {
   private int controlTooltipMouseY;
   private int selectedScrollRows;
 
+  // Scan button
+  private int scanX, scanY, scanW = 52, scanH = 20;
+
   private record SelectedChip(String id, String text, int x, int y, int width, int row) {}
 
   public EnchantmentOrderScreen(Screen parent) {
@@ -102,6 +106,10 @@ public class EnchantmentOrderScreen extends Screen {
     closeX = shellX + shellW - 30;
     closeY = shellY + 10;
 
+    scanX = closeX - scanW - 6;
+    scanY = closeY;
+    scanH = closeH;
+
     // Right-column controls
     int ctrlPad = 8;
     int ctrlW = col3W - ctrlPad * 2;
@@ -125,7 +133,6 @@ public class EnchantmentOrderScreen extends Screen {
     calcX = modeSegX;
     calcY = incompatY + 23;
     calcW = ctrlW;
-
     // Search box: items
     itemSearchBox =
         new EditBox(
@@ -168,12 +175,6 @@ public class EnchantmentOrderScreen extends Screen {
     Minecraft.getInstance()
         .getSoundManager()
         .play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
-  }
-
-  private void playStepComplete() {
-    Minecraft.getInstance()
-        .getSoundManager()
-        .play(SimpleSoundInstance.forUI(Holder.direct(SoundEvents.EXPERIENCE_ORB_PICKUP)));
   }
 
   private void playPlanReady() {
@@ -247,6 +248,20 @@ public class EnchantmentOrderScreen extends Screen {
       if (EnchantmentData.areIncompatible(chosen, def.id())) return true;
     }
     return false;
+  }
+
+  private void runAutoScan() {
+    if (this.minecraft == null) return;
+
+    InventoryScanner.ScanSnapshot snapshot = InventoryScanner.scan(this.minecraft);
+    int loaded = state.applyScan(snapshot);
+    enchantScroll = 0;
+    stepsScroll = 0;
+    playClick();
+
+    if (loaded >= 1 && (loaded >= 2 || !"book".equals(state.selectedItemId))) {
+      runOptimize();
+    }
   }
 
   private void runOptimize() {
@@ -329,6 +344,24 @@ public class EnchantmentOrderScreen extends Screen {
         hoverClose ? Theme.DANGER : Theme.BTN_BORDER);
     g.text(
         this.font, "✕", closeX + 7, closeY + 6, hoverClose ? Theme.DANGER : Theme.TEXT_SECONDARY);
+
+    // Scan button
+    boolean hoverScan = Theme.isInside(mx, my, scanX, scanY, scanW, scanH);
+    Theme.drawPill(
+        g,
+        scanX,
+        scanY,
+        scanW,
+        scanH,
+        hoverScan ? Theme.CARD_HOVER : Theme.BTN_BG,
+        hoverScan ? Theme.CYAN : Theme.BTN_BORDER);
+    Component scanTxt = Component.translatable("gui.enchantment-order-tool.scan");
+    g.text(
+        this.font,
+        scanTxt,
+        scanX + (scanW - this.font.width(scanTxt)) / 2,
+        scanY + 6,
+        hoverScan ? Theme.CYAN : Theme.TEXT_PRIMARY);
 
     // 3. Column containers
     Theme.drawElevatedCard(
@@ -679,7 +712,9 @@ public class EnchantmentOrderScreen extends Screen {
         clearHover ? Theme.DANGER : Theme.TEXT_SECONDARY);
 
     String controlTooltip = null;
-    if (Theme.isInside(mx, my, incompatX, incompatY, incompatW, toggleH)) {
+    if (Theme.isInside(mx, my, scanX, scanY, scanW, scanH)) {
+      controlTooltip = "gui.enchantment-order-tool.tooltip.scan";
+    } else if (Theme.isInside(mx, my, incompatX, incompatY, incompatW, toggleH)) {
       controlTooltip = "gui.enchantment-order-tool.tooltip.incompatible";
     } else if (Theme.isInside(mx, my, manyX, manyY, manyW, toggleH)) {
       controlTooltip = "gui.enchantment-order-tool.tooltip.allow_many";
@@ -786,8 +821,27 @@ public class EnchantmentOrderScreen extends Screen {
         String.valueOf(res.finalWorkPenalty()),
         Theme.AMBER);
 
+    int remainingLevels = 0;
+    for (MergeStep step : res.steps()) {
+      if (!state.completedSteps.contains(step.stepNumber())) {
+        remainingLevels += step.levelCost();
+      }
+    }
+
+    int statusY = resTop + kpiH + 5;
+    int playerLvls =
+        (this.minecraft != null && this.minecraft.player != null)
+            ? this.minecraft.player.experienceLevel
+            : state.playerExperienceLevel;
+    Component xpStatus =
+        Component.translatable(
+            "gui.enchantment-order-tool.scan.xp_status", playerLvls, remainingLevels);
+    int xpPillW = this.font.width(xpStatus) + 12;
+    Theme.drawPill(g, col3X + 8, statusY - 2, xpPillW, 13, Theme.DONE_BG, Theme.EMERALD);
+    g.text(this.font, xpStatus, col3X + 14, statusY + 1, Theme.EMERALD);
+
     // Interactive step-by-step merge cards with icons
-    int stepsTop = resTop + kpiH + 8;
+    int stepsTop = statusY + 15;
     int cardH = 40;
     int gap = 4;
     int maxVisible = Math.max(1, (bodyBottom - stepsTop - 6) / (cardH + gap));
@@ -1026,6 +1080,12 @@ public class EnchantmentOrderScreen extends Screen {
       return true;
     }
 
+    // Scan button
+    if (Theme.isInside(mx, my, scanX, scanY, scanW, scanH)) {
+      runAutoScan();
+      return true;
+    }
+
     // Segmented mode toggle
     if (Theme.isInside(mx, my, modeSegX, modeSegY, modeSegW, modeSegH)) {
       state.setMode(
@@ -1128,56 +1188,6 @@ public class EnchantmentOrderScreen extends Screen {
         return true;
       }
     }
-
-    // Selected chips (click to remove), using the same wrapped layout as rendering.
-    int selectedTrayTop = bodyBottom - 78 - 4;
-    if (Theme.isInside(mx, my, col2X + 6, selectedTrayTop, col2W - 12, 78)
-        && !state.selectedEnchantLevels().isEmpty()) {
-      for (SelectedChip chip : buildSelectedChipLayout(selectedTrayTop)) {
-        int visibleRow = chip.row() - selectedScrollRows;
-        if (visibleRow < 0 || visibleRow >= 3) continue;
-        int y = chip.y() - selectedScrollRows * 17;
-        if (Theme.isInside(mx, my, chip.x(), y, chip.width(), 14)) {
-          state.removeEnchantment(chip.id());
-          playClick();
-          return true;
-        }
-      }
-    }
-
-    // Step cards (click to toggle completed state)
-    OptimizationResult res = state.lastResult;
-    if (res != null && res.success()) {
-      int stepsTop = calcY + calcH + 10 + 38 + 8;
-      int cardH = 40;
-      int gap = 4;
-      int maxSteps = Math.max(1, (bodyBottom - stepsTop - 6) / (cardH + gap));
-      for (int i = 0; i < maxSteps; i++) {
-        int idx = i + stepsScroll;
-        if (idx >= res.steps().size()) break;
-        int x = col3X + 8;
-        int y = stepsTop + i * (cardH + gap);
-        int w = col3W - 16;
-        if (Theme.isInside(mx, my, x, y, w, cardH)) {
-          int num = res.steps().get(idx).stepNumber();
-          if (state.completedSteps.add(num)) {
-            if (state.completedSteps.size() >= res.steps().size()) {
-              // All steps finished: auto-reset planner for next use
-              state.clearSelection();
-              stepsScroll = 0;
-              playPlanReady();
-            } else {
-              playStepComplete();
-            }
-          } else {
-            state.completedSteps.remove(num);
-            playClick();
-          }
-          return true;
-        }
-      }
-    }
-
     return false;
   }
 
