@@ -33,10 +33,12 @@ This mod is a Java port of [Minecraft Enchantment Ordering Tool](https://iamcal.
   - **Least XP** — minimizes total experience spent across all anvil steps.
   - **Min Penalty** — minimizes the final prior work penalty.
 - **Exact-search limits**: up to 10 enchantments by default, or 14 when the **11–14** option is enabled (The exact search is exponential, so larger selections are rejected rather than risking an unresponsive client.)
-- **All 25 items & 43 enchantments** supported by category (**Armor**, **Weapons**, **Tools**, **Utility / Book**).
+- **All 25 items & 43 enchantments** supported by category (`Armor`, `Weapons`, `Tools`, `Utility` / `Book`).
 - **Inventory Scanner & XP tracker**:
   - Click **Scan** to detect your enchantable gear (prioritizing items already in progress over finished or unstarted gear), compatible enchanted books from your inventory, and your current XP level.
   - Displays remaining required XP levels, updating automatically as you complete steps.
+- **Initial Work Penalty Support:** Detects the initial anvil repair cost from both your target item and enchanted books. When you carry duplicate books with the same enchantment and level, it automatically picks the cheapest one. This means the optimizer will work with items or any books that already has prior work.
+- **Matching enchantments**: Support combining a book with a matching enchantment on the item (e.g `Efficiency IV` + `Efficiency IV` → `Efficiency V`).
 - **Practical and easy GUI**:
   - Live search bars for both items and enchantments.
   - Minecraft item and enchanted book icons throughout the lists and merge steps.
@@ -59,7 +61,7 @@ This mod is a Java port of [Minecraft Enchantment Ordering Tool](https://iamcal.
 
 | Dependency | Version |
 | :--- | :--- |
-| **Minecraft** | `26.4` |
+| **Minecraft** | `26.4 - 26.4.1` |
 | **Java** | `25 or newer` |
 | **Fabric Loader** | `0.20.1 or newer` |
 | **Fabric API** | `0.169.4+26.4 or newer` |
@@ -77,7 +79,7 @@ This mod is a Java port of [Minecraft Enchantment Ordering Tool](https://iamcal.
 
 ## Building from Source
 
-This project targets **Minecraft 26.4** with **Fabric Loom 1.19** and **Gradle 9.8.2**.
+This project targets **Minecraft 26.4.1** with **Fabric Loom 1.20** and **Gradle 9.9.4**.
 
 ```bash
 git clone https://github.com/scarsdy/Enchantment-Order-Tool
