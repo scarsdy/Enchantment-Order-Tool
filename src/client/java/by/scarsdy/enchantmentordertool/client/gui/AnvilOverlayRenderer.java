@@ -3,11 +3,11 @@ package by.scarsdy.enchantmentordertool.client.gui;
 import by.scarsdy.enchantmentordertool.client.scanner.InventoryScanner;
 import by.scarsdy.enchantmentordertool.client.state.PlannerState;
 import by.scarsdy.enchantmentordertool.data.EnchantmentData;
+import by.scarsdy.enchantmentordertool.optimizer.EnchantmentEntry;
 import by.scarsdy.enchantmentordertool.optimizer.MergeStep;
 import by.scarsdy.enchantmentordertool.optimizer.OptimizationResult;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import java.util.LinkedHashSet;
-import java.util.Locale;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -79,11 +79,12 @@ public final class AnvilOverlayRenderer {
 
     if (anvilLeft.isEmpty()) {
       leftMatch =
-          findInventorySlot(menu, step.leftIsBook(), step.leftLabel(), selectedItemId, null);
+          findInventorySlot(menu, step.leftIsBook(), step.leftEnchants(), selectedItemId, null);
     }
     if (anvilRight.isEmpty()) {
       rightMatch =
-          findInventorySlot(menu, step.rightIsBook(), step.rightLabel(), selectedItemId, leftMatch);
+          findInventorySlot(
+              menu, step.rightIsBook(), step.rightEnchants(), selectedItemId, leftMatch);
     }
 
     if (leftMatch != null) {
@@ -173,13 +174,17 @@ public final class AnvilOverlayRenderer {
   }
 
   private static Slot findInventorySlot(
-      AnvilMenu menu, boolean isBook, String label, String selectedItemId, Slot excluded) {
+      AnvilMenu menu,
+      boolean isBook,
+      Set<EnchantmentEntry> expectedEnchants,
+      String selectedItemId,
+      Slot excluded) {
     // Slots 0, 1, and 2 belong to the anvil itself; slots starting at 3 belong to the player's
     // inventory.
     for (int i = 3; i < menu.slots.size(); i++) {
       Slot slot = menu.slots.get(i);
       if (slot == excluded || !slot.hasItem()) continue;
-      if (matchesIngredient(slot.getItem(), isBook, label, selectedItemId)) {
+      if (matchesIngredient(slot.getItem(), isBook, expectedEnchants, selectedItemId)) {
         return slot;
       }
     }
@@ -187,33 +192,30 @@ public final class AnvilOverlayRenderer {
   }
 
   private static boolean matchesIngredient(
-      ItemStack stack, boolean expectBook, String label, String selectedItemId) {
+      ItemStack stack,
+      boolean expectBook,
+      Set<EnchantmentEntry> expectedEnchants,
+      String selectedItemId) {
     if (expectBook) {
       if (!stack.is(Items.ENCHANTED_BOOK)) return false;
-      String lowerLabel = label.toLowerCase(Locale.ROOT);
-      for (String name : extractLocalizedNames(stack)) {
-        if (lowerLabel.contains(name.toLowerCase(Locale.ROOT))) {
-          return true;
-        }
-      }
-      return false;
+      return extractEnchantEntries(stack).equals(expectedEnchants);
     }
 
     String itemId = InventoryScanner.resolveEnchantableItemId(stack);
     return itemId != null && itemId.equals(selectedItemId);
   }
 
-  private static Set<String> extractLocalizedNames(ItemStack stack) {
-    Set<String> names = new LinkedHashSet<>();
+  public static Set<EnchantmentEntry> extractEnchantEntries(ItemStack stack) {
+    Set<EnchantmentEntry> entries = new LinkedHashSet<>();
     ItemEnchantments enchants = EnchantmentHelper.getEnchantmentsForCrafting(stack);
     for (Object2IntMap.Entry<Holder<Enchantment>> entry : enchants.entrySet()) {
       entry
           .getKey()
           .unwrapKey()
-          .flatMap(key -> EnchantmentData.getEnchant(key.identifier().getPath()))
-          .ifPresent(def -> names.add(def.localizedName()));
+          .ifPresent(key ->
+              entries.add(new EnchantmentEntry(key.identifier().getPath(), entry.getIntValue())));
     }
-    return names;
+    return entries;
   }
 
   private static void drawSlotHighlight(

@@ -1,12 +1,10 @@
 package by.scarsdy.enchantmentordertool.client.scanner;
 
+import by.scarsdy.enchantmentordertool.client.gui.AnvilOverlayRenderer;
 import by.scarsdy.enchantmentordertool.client.state.PlannerState;
-import by.scarsdy.enchantmentordertool.data.EnchantmentData;
+import by.scarsdy.enchantmentordertool.optimizer.EnchantmentEntry;
 import by.scarsdy.enchantmentordertool.optimizer.MergeStep;
 import by.scarsdy.enchantmentordertool.optimizer.OptimizationResult;
-import it.unimi.dsi.fastutil.objects.Object2IntMap;
-import java.util.LinkedHashSet;
-import java.util.Locale;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AnvilScreen;
@@ -16,9 +14,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 public final class AnvilProgressTracker {
 
@@ -81,23 +76,23 @@ public final class AnvilProgressTracker {
 
     boolean leftIsBook = left.is(Items.ENCHANTED_BOOK);
     boolean rightIsBook = right.is(Items.ENCHANTED_BOOK);
-    Set<String> leftNames = extractLocalizedNames(left);
-    Set<String> rightNames = extractLocalizedNames(right);
+    Set<EnchantmentEntry> leftEnchants = AnvilOverlayRenderer.extractEnchantEntries(left);
+    Set<EnchantmentEntry> rightEnchants = AnvilOverlayRenderer.extractEnchantEntries(right);
 
     MergeStep matched = null;
     for (MergeStep step : plan.steps()) {
       if (state.completedSteps.contains(step.stepNumber())) continue;
       if (step.leftIsBook() != leftIsBook || step.rightIsBook() != rightIsBook) continue;
 
-      if (matchesSide(step.leftLabel(), leftIsBook, leftNames)
-          && matchesSide(step.rightLabel(), rightIsBook, rightNames)) {
+      if (matchesSide(step.leftEnchants(), leftIsBook, leftEnchants)
+          && matchesSide(step.rightEnchants(), rightIsBook, rightEnchants)) {
         matched = step;
         break;
       }
     }
 
-    // // Fallback: if the localized names do not match exactly, use the first pending step of the
-    // same type.
+    // Fallback: if the player deviates slightly on a custom book, advance the first pending step
+    // matching the same left/right item types.
     if (matched == null) {
       for (MergeStep step : plan.steps()) {
         if (state.completedSteps.contains(step.stepNumber())) continue;
@@ -123,30 +118,12 @@ public final class AnvilProgressTracker {
     }
   }
 
-  private static boolean matchesSide(String label, boolean isBook, Set<String> enchantNames) {
-    if (!isBook || enchantNames.isEmpty()) {
+  private static boolean matchesSide(
+      Set<EnchantmentEntry> expected, boolean isBook, Set<EnchantmentEntry> actual) {
+    if (!isBook) {
       return true;
     }
-    String lowerLabel = label.toLowerCase(Locale.ROOT);
-    for (String name : enchantNames) {
-      if (lowerLabel.contains(name.toLowerCase(Locale.ROOT))) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  private static Set<String> extractLocalizedNames(ItemStack stack) {
-    Set<String> names = new LinkedHashSet<>();
-    ItemEnchantments enchants = EnchantmentHelper.getEnchantmentsForCrafting(stack);
-    for (Object2IntMap.Entry<Holder<Enchantment>> entry : enchants.entrySet()) {
-      entry
-          .getKey()
-          .unwrapKey()
-          .flatMap(key -> EnchantmentData.getEnchant(key.identifier().getPath()))
-          .ifPresent(def -> names.add(def.localizedName()));
-    }
-    return names;
+    return actual.equals(expected);
   }
 
   private static void reset() {

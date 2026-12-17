@@ -117,6 +117,10 @@ public final class PlannerState {
       selectedEnchantLevels.put(enchantId, level);
     }
 
+    if (selectedEnchantLevels.size() > 10) {
+      this.allowMany = true;
+    }
+
     markDirty();
     return selectedEnchantLevels.size();
   }

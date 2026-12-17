@@ -81,7 +81,8 @@ public final class EnchantmentOptimizer {
       int lvl = Math.max(1, Math.min(entry.level(), def.levelMax()));
       int value = lvl * def.weight();
       String label = def.localizedName() + " " + EnchantmentData.toRoman(lvl);
-      bookObjs.add(MergeNode.bookLeaf(def.mask(), value, label));
+      bookObjs.add(
+          MergeNode.bookLeaf(def.mask(), value, label, new EnchantmentEntry(def.id(), lvl)));
     }
 
     if (bookObjs.isEmpty()) {
@@ -94,7 +95,8 @@ public final class EnchantmentOptimizer {
     if (isBookMode) {
       MergeNode chosen = bookObjs.remove(mostExpensiveIdx);
       baseItem =
-          MergeNode.baseItem("book_base", chosen.enchantMask, chosen.value, chosen.leafLabel);
+          MergeNode.baseItem(
+              "book_base", chosen.enchantMask, chosen.value, chosen.leafLabel, chosen.enchantments);
       mostExpensiveIdx = findMostExpensiveIndex(bookObjs);
     } else {
       String itemName =
@@ -288,16 +290,22 @@ public final class EnchantmentOptimizer {
    * and keeps only strictly improving value candidates.
    */
   private static Map<Integer, MergeNode> pruneCandidates(Map<Integer, MergeNode> dict) {
-    if (dict.size() <= 1) return dict;
+    if (dict.size() <= 1) {
+      return dict;
+    }
+
     List<Integer> works = new ArrayList<>(dict.keySet());
     Collections.sort(works);
+
     Map<Integer, MergeNode> pruned = new LinkedHashMap<>();
-    int bestValueSeen = Integer.MAX_VALUE;
-    for (int w : works) {
-      MergeNode node = dict.get(w);
-      if (node.value < bestValueSeen) {
-        pruned.put(w, node);
-        bestValueSeen = node.value;
+    int bestXpSeen = Integer.MAX_VALUE;
+    for (int work : works) {
+      MergeNode node = dict.get(work);
+      // For the same enchantment subset, node.value is constant; a higher work count is only
+      // worth keeping when it strictly lowers cumulative XP (used by LEAST_XP mode).
+      if (node.totalXp < bestXpSeen) {
+        pruned.put(work, node);
+        bestXpSeen = node.totalXp;
       }
     }
     return pruned;
@@ -324,6 +332,8 @@ public final class EnchantmentOptimizer {
             resultLabel,
             leftIsBook,
             rightIsBook,
+            node.left.enchantments,
+            node.right.enchantments,
             node.stepCost,
             node.stepXp,
             node.priorWorkPenalty()));

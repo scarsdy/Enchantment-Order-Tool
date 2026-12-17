@@ -1036,9 +1036,7 @@ public class EnchantmentOrderScreen extends Screen {
     }
   }
 
-  // ========================================================================
-  // Input handling (Minecraft 26.4 MouseButtonEvent)
-  // ========================================================================
+  // Input handling
   @Override
   public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
     double mx = event.x();
@@ -1188,6 +1186,35 @@ public class EnchantmentOrderScreen extends Screen {
         return true;
       }
     }
+
+    // Selected enchantments tray chips
+    if (!state.selectedEnchantLevels().isEmpty()
+        && Theme.isInside(mx, my, col2X + 6, trayTop, col2W - 12, trayH)) {
+      List<SelectedChip> chips = buildSelectedChipLayout(trayTop);
+      int visibleRows = 3;
+      int totalRows = chips.stream().mapToInt(SelectedChip::row).max().orElse(-1) + 1;
+      selectedScrollRows =
+          Math.max(0, Math.min(selectedScrollRows, Math.max(0, totalRows - visibleRows)));
+
+      for (SelectedChip chip : chips) {
+        if (chip.row() < selectedScrollRows || chip.row() >= selectedScrollRows + visibleRows) {
+          continue;
+        }
+        int y = chip.y() - selectedScrollRows * 17;
+        if (Theme.isInside(mx, my, chip.x(), y, chip.width(), 14)) {
+          state.removeEnchantment(chip.id());
+          // Clamp scroll immediately in case removing this chip shrinks the tray row count.
+          List<SelectedChip> remaining = buildSelectedChipLayout(trayTop);
+          int remainingRows = remaining.stream().mapToInt(SelectedChip::row).max().orElse(-1) + 1;
+          selectedScrollRows =
+              Math.max(0, Math.min(selectedScrollRows, Math.max(0, remainingRows - visibleRows)));
+          playClick();
+          return true;
+        }
+      }
+      return true;
+    }
+
     return false;
   }
 

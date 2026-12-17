@@ -219,7 +219,7 @@ public final class EnchantmentData {
               Set.of("bane_of_arthropods", "sharpness", "density", "breach"),
               Set.of("sword", "axe", "mace", "spear")),
           def(33, "soul_speed", 3, 4, Set.of(), Set.of("boots")),
-          def(34, "sweeping", 3, 2, Set.of(), Set.of("sword")),
+          def(34, "sweeping_edge", 3, 2, Set.of(), Set.of("sword")),
           def(35, "swift_sneak", 3, 4, Set.of(), Set.of("leggings")),
           def(36, "thorns", 3, 4, Set.of(), ARMOR),
           def(37, "unbreaking", 3, 1, Set.of(), ALL_DURABLE),

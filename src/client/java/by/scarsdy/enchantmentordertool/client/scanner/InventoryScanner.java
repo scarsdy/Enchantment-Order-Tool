@@ -223,9 +223,9 @@ public final class InventoryScanner {
       }
     }
 
-    String registryPath = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+    String registryId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
     for (ItemDef itemDef : EnchantmentData.ITEMS) {
-      if (itemDef.minecraftItemId().equals(registryPath)) {
+      if (itemDef.minecraftItemId().equals(registryId)) {
         return itemDef.id();
       }
     }

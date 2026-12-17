@@ -1,6 +1,11 @@
 package by.scarsdy.enchantmentordertool.optimizer;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /** Immutable node representing either a base item, a single enchanted book, or an anvil merge. */
 public final class MergeNode {
@@ -14,6 +19,7 @@ public final class MergeNode {
   public final MergeNode left;
   public final MergeNode right;
   public final String leafLabel; // display label if leaf
+  public final Set<EnchantmentEntry> enchantments;
 
   private MergeNode(
       String namespace,
@@ -25,7 +31,8 @@ public final class MergeNode {
       int stepXp,
       MergeNode left,
       MergeNode right,
-      String leafLabel) {
+      String leafLabel,
+      Set<EnchantmentEntry> enchantments) {
     this.namespace = namespace;
     this.enchantMask = enchantMask;
     this.value = value;
@@ -36,14 +43,29 @@ public final class MergeNode {
     this.left = left;
     this.right = right;
     this.leafLabel = leafLabel;
+    this.enchantments = Set.copyOf(enchantments);
   }
 
   public static MergeNode baseItem(String namespace, long mask, int value, String label) {
-    return new MergeNode(namespace, mask, value, 0, 0, 0, 0, null, null, label);
+    return baseItem(namespace, mask, value, label, Set.of());
+  }
+
+  public static MergeNode baseItem(
+      String namespace, long mask, int value, String label, Set<EnchantmentEntry> enchantments) {
+    return new MergeNode(namespace, mask, value, 0, 0, 0, 0, null, null, label, enchantments);
   }
 
   public static MergeNode bookLeaf(long mask, int value, String label) {
-    return new MergeNode("book", mask, value, 0, 0, 0, 0, null, null, label);
+    return bookLeaf(mask, value, label, Set.of());
+  }
+
+  public static MergeNode bookLeaf(long mask, int value, String label, EnchantmentEntry entry) {
+    return new MergeNode("book", mask, value, 0, 0, 0, 0, null, null, label, Set.of(entry));
+  }
+
+  public static MergeNode bookLeaf(
+      long mask, int value, String label, Set<EnchantmentEntry> enchantments) {
+    return new MergeNode("book", mask, value, 0, 0, 0, 0, null, null, label, enchantments);
   }
 
   public static MergeNode merge(MergeNode left, MergeNode right, int maxMergeLevels) {
@@ -85,7 +107,24 @@ public final class MergeNode {
         stepXp,
         left,
         right,
-        null);
+        null,
+        mergeEnchantments(left.enchantments, right.enchantments));
+  }
+
+  private static Set<EnchantmentEntry> mergeEnchantments(
+      Set<EnchantmentEntry> left, Set<EnchantmentEntry> right) {
+    Map<String, Integer> merged = new LinkedHashMap<>();
+    for (EnchantmentEntry entry : left) {
+      merged.merge(entry.id(), entry.level(), Math::max);
+    }
+    for (EnchantmentEntry entry : right) {
+      merged.merge(entry.id(), entry.level(), Math::max);
+    }
+    Set<EnchantmentEntry> out = new LinkedHashSet<>(merged.size());
+    for (var entry : merged.entrySet()) {
+      out.add(new EnchantmentEntry(entry.getKey(), entry.getValue()));
+    }
+    return out;
   }
 
   public boolean isLeaf() {
@@ -97,10 +136,7 @@ public final class MergeNode {
   }
 
   private static long workPenalty(int work) {
-    if (work < 0) {
-      return Long.MAX_VALUE;
-    }
-    if (work >= 63) {
+    if (work < 0 || work >= 63) {
       return Long.MAX_VALUE;
     }
     return (1L << work) - 1L;
@@ -117,7 +153,7 @@ public final class MergeNode {
 
   public String describeCompact() {
     if (isLeaf()) return leafLabel != null ? leafLabel : namespace;
-    java.util.ArrayList<String> parts = new java.util.ArrayList<>();
+    ArrayList<String> parts = new ArrayList<>();
     collectLabels(parts);
     return String.join(" + ", parts);
   }
