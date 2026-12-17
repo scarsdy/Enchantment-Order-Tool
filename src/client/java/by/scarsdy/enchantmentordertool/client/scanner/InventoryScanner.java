@@ -13,6 +13,7 @@ import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
@@ -28,7 +29,8 @@ public final class InventoryScanner {
 
   private record TagMapping(TagKey<Item> tag, String itemId) {}
 
-  private record ItemCandidate(String itemId, Map<String, Integer> enchants, int priorityOrder) {}
+  private record ItemCandidate(
+      String itemId, Map<String, Integer> enchants, int repairCost, int priorityOrder) {}
 
   private static final List<TagMapping> TAG_MAPPINGS =
       List.of(
@@ -62,7 +64,9 @@ public final class InventoryScanner {
   public record ScanSnapshot(
       String detectedItemId,
       Map<String, Integer> itemEnchants,
+      int itemRepairCost,
       Map<String, Integer> bookEnchants,
+      Map<String, Integer> bookRepairCosts,
       int playerExperienceLevel,
       int scannedBookCount) {}
 
@@ -71,11 +75,12 @@ public final class InventoryScanner {
   public static ScanSnapshot scan(Minecraft client) {
     LocalPlayer player = client.player;
     if (player == null) {
-      return new ScanSnapshot(null, Map.of(), Map.of(), 0, 0);
+      return new ScanSnapshot(null, Map.of(), 0, Map.of(), Map.of(), 0, 0);
     }
 
     List<ItemCandidate> candidates = new ArrayList<>();
     Map<String, Integer> bookEnchants = new LinkedHashMap<>();
+    Map<String, Integer> bookRepairCosts = new LinkedHashMap<>();
     int scannedBooks = 0;
 
     ItemStack mainHand = player.getMainHandItem();
@@ -83,7 +88,8 @@ public final class InventoryScanner {
     if (mainHandId != null) {
       Map<String, Integer> enchants = new LinkedHashMap<>();
       collectEnchants(mainHand, enchants);
-      candidates.add(new ItemCandidate(mainHandId, enchants, 0));
+      int repairCost = mainHand.getOrDefault(DataComponents.REPAIR_COST, 0);
+      candidates.add(new ItemCandidate(mainHandId, enchants, repairCost, 0));
     }
 
     Inventory inventory = player.getInventory();
@@ -93,7 +99,7 @@ public final class InventoryScanner {
 
       if (stack.is(Items.ENCHANTED_BOOK)) {
         scannedBooks++;
-        collectEnchants(stack, bookEnchants);
+        collectBookEnchants(stack, bookEnchants, bookRepairCosts);
         continue;
       }
 
@@ -103,7 +109,8 @@ public final class InventoryScanner {
       if (candidateId != null) {
         Map<String, Integer> enchants = new LinkedHashMap<>();
         collectEnchants(stack, enchants);
-        candidates.add(new ItemCandidate(candidateId, enchants, slot + 1));
+        int repairCost = stack.getOrDefault(DataComponents.REPAIR_COST, 0);
+        candidates.add(new ItemCandidate(candidateId, enchants, repairCost, slot + 1));
       }
     }
 
@@ -112,14 +119,22 @@ public final class InventoryScanner {
       return new ScanSnapshot(
           selected.itemId(),
           Map.copyOf(selected.enchants()),
+          selected.repairCost(),
           Map.copyOf(bookEnchants),
+          Map.copyOf(bookRepairCosts),
           player.experienceLevel,
           scannedBooks);
     }
 
     String fallbackItem = scannedBooks >= 2 ? "book" : null;
     return new ScanSnapshot(
-        fallbackItem, Map.of(), Map.copyOf(bookEnchants), player.experienceLevel, scannedBooks);
+        fallbackItem,
+        Map.of(),
+        0,
+        Map.copyOf(bookEnchants),
+        Map.copyOf(bookRepairCosts),
+        player.experienceLevel,
+        scannedBooks);
   }
 
   private static ItemCandidate pickBestCandidate(
@@ -183,7 +198,11 @@ public final class InventoryScanner {
       String enchantId = book.getKey();
       if (!compatible.contains(enchantId)) continue;
       int existingLevel = candidate.enchants().getOrDefault(enchantId, 0);
-      if (book.getValue() > existingLevel) {
+      int bookLevel = book.getValue();
+      EnchantDef def = EnchantmentData.getEnchant(enchantId).orElse(null);
+      boolean canUpgrade =
+          def != null && bookLevel == existingLevel && existingLevel < def.levelMax();
+      if (bookLevel > existingLevel || canUpgrade) {
         count++;
       }
     }
@@ -204,6 +223,31 @@ public final class InventoryScanner {
 
       int clampedLevel = Math.max(1, Math.min(entry.getIntValue(), def.levelMax()));
       target.merge(enchantId, clampedLevel, Math::max);
+    }
+  }
+
+  private static void collectBookEnchants(
+      ItemStack stack, Map<String, Integer> targetLevels, Map<String, Integer> targetRepairCosts) {
+    if (stack.isEmpty()) return;
+
+    int repairCost = Math.max(0, stack.getOrDefault(DataComponents.REPAIR_COST, 0));
+    ItemEnchantments enchants = EnchantmentHelper.getEnchantmentsForCrafting(stack);
+    for (Object2IntMap.Entry<Holder<Enchantment>> entry : enchants.entrySet()) {
+      String enchantId =
+          entry.getKey().unwrapKey().map(key -> key.identifier().getPath()).orElse(null);
+      if (enchantId == null) continue;
+
+      EnchantDef def = EnchantmentData.getEnchant(enchantId).orElse(null);
+      if (def == null) continue;
+
+      int clampedLevel = Math.max(1, Math.min(entry.getIntValue(), def.levelMax()));
+      Integer previousLevel = targetLevels.get(enchantId);
+      if (previousLevel == null || clampedLevel > previousLevel) {
+        targetLevels.put(enchantId, clampedLevel);
+        targetRepairCosts.put(enchantId, repairCost);
+      } else if (clampedLevel == previousLevel) {
+        targetRepairCosts.merge(enchantId, repairCost, Math::min);
+      }
     }
   }
 
@@ -231,5 +275,12 @@ public final class InventoryScanner {
     }
 
     return null;
+  }
+
+  public static int repairCostToWork(int repairCost) {
+    if (repairCost <= 0) {
+      return 0;
+    }
+    return 31 - Integer.numberOfLeadingZeros(repairCost + 1);
   }
 }

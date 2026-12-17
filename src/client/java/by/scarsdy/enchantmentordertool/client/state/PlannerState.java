@@ -1,5 +1,6 @@
 package by.scarsdy.enchantmentordertool.client.state;
 
+import by.scarsdy.enchantmentordertool.client.scanner.InventoryScanner;
 import by.scarsdy.enchantmentordertool.client.scanner.InventoryScanner.ScanSnapshot;
 import by.scarsdy.enchantmentordertool.data.EnchantmentData;
 import by.scarsdy.enchantmentordertool.optimizer.EnchantmentEntry;
@@ -22,6 +23,7 @@ public final class PlannerState {
   private final Map<String, Integer> selectedEnchantLevels = new LinkedHashMap<>();
   private final Map<String, Integer> selectedEnchantLevelsView =
       Collections.unmodifiableMap(selectedEnchantLevels);
+  public Map<String, Integer> bookInitialWorks = Map.of();
   public OptimizeMode mode = OptimizeMode.LEAST_XP;
   public boolean allowIncompatible = false;
   public boolean allowMany = false;
@@ -33,6 +35,10 @@ public final class PlannerState {
 
   public int playerExperienceLevel = 0;
   public int lastScannedBooks = 0;
+
+  public int baseItemWork = 0;
+  public int baseItemRepairCost = 0;
+  public List<EnchantmentEntry> baseItemEnchants = List.of();
 
   private long revision;
   private long calculationSequence;
@@ -50,6 +56,10 @@ public final class PlannerState {
       this.selectedItemId = itemId;
       this.selectedEnchantLevels.clear();
       this.lastScannedBooks = 0;
+      this.baseItemWork = 0;
+      this.baseItemRepairCost = 0;
+      this.baseItemEnchants = List.of();
+      this.bookInitialWorks = Map.of();
       markDirty();
     }
   }
@@ -57,13 +67,23 @@ public final class PlannerState {
   public void setEnchantLevel(String enchantmentId, int level) {
     Integer previous = selectedEnchantLevels.put(enchantmentId, level);
     if (!Objects.equals(previous, level)) {
+      clearBookWork(enchantmentId);
       markDirty();
     }
   }
 
   public void removeEnchantment(String enchantmentId) {
     if (selectedEnchantLevels.remove(enchantmentId) != null) {
+      clearBookWork(enchantmentId);
       markDirty();
+    }
+  }
+
+  private void clearBookWork(String enchantmentId) {
+    if (bookInitialWorks.containsKey(enchantmentId)) {
+      Map<String, Integer> copy = new LinkedHashMap<>(bookInitialWorks);
+      copy.remove(enchantmentId);
+      bookInitialWorks = Map.copyOf(copy);
     }
   }
 
@@ -76,7 +96,12 @@ public final class PlannerState {
   }
 
   public void clearSelection() {
-    boolean hadScanState = lastScannedBooks != 0;
+    boolean hadScanState =
+        lastScannedBooks != 0
+            || baseItemWork != 0
+            || baseItemRepairCost != 0
+            || !baseItemEnchants.isEmpty()
+            || !bookInitialWorks.isEmpty();
     if (!selectedEnchantLevels.isEmpty()
         || lastResult != null
         || !completedSteps.isEmpty()
@@ -84,6 +109,10 @@ public final class PlannerState {
         || hadScanState) {
       selectedEnchantLevels.clear();
       lastScannedBooks = 0;
+      baseItemWork = 0;
+      baseItemRepairCost = 0;
+      baseItemEnchants = List.of();
+      bookInitialWorks = Map.of();
       markDirty();
     }
   }
@@ -94,6 +123,20 @@ public final class PlannerState {
 
     if (snapshot.detectedItemId() != null) {
       this.selectedItemId = snapshot.detectedItemId();
+    }
+
+    if ("book".equals(selectedItemId)) {
+      this.baseItemRepairCost = 0;
+      this.baseItemWork = 0;
+      this.baseItemEnchants = List.of();
+    } else {
+      this.baseItemRepairCost = Math.max(0, snapshot.itemRepairCost());
+      this.baseItemWork = InventoryScanner.repairCostToWork(this.baseItemRepairCost);
+      List<EnchantmentEntry> existing = new ArrayList<>();
+      for (var entry : snapshot.itemEnchants().entrySet()) {
+        existing.add(new EnchantmentEntry(entry.getKey(), entry.getValue()));
+      }
+      this.baseItemEnchants = List.copyOf(existing);
     }
 
     selectedEnchantLevels.clear();
@@ -111,11 +154,21 @@ public final class PlannerState {
       if (!allowedIds.contains(enchantId)) continue;
 
       int existingLevel = snapshot.itemEnchants().getOrDefault(enchantId, 0);
-      if (existingLevel >= level) continue;
+      var def = EnchantmentData.getEnchant(enchantId).orElse(null);
+      boolean canUpgrade = def != null && existingLevel == level && level < def.levelMax();
+      if (existingLevel >= level && !canUpgrade) continue;
 
       if (!allowIncompatible && hasConflictWithSelection(enchantId)) continue;
       selectedEnchantLevels.put(enchantId, level);
     }
+
+    Map<String, Integer> works = new LinkedHashMap<>();
+    for (var entry : snapshot.bookRepairCosts().entrySet()) {
+      if (selectedEnchantLevels.containsKey(entry.getKey()) && entry.getValue() > 0) {
+        works.put(entry.getKey(), InventoryScanner.repairCostToWork(entry.getValue()));
+      }
+    }
+    this.bookInitialWorks = Map.copyOf(works);
 
     if (selectedEnchantLevels.size() > 10) {
       this.allowMany = true;

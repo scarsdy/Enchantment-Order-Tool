@@ -14,7 +14,13 @@ public final class EnchantmentOptimizer {
   public static final int MAXIMUM_MERGE_LEVELS = 39;
 
   private record MemoKey(
-      long combinedMask, long baseMask, boolean hasBase, int baseWork, int baseTotalXp) {}
+      long combinedMask,
+      long bookMask,
+      long baseMask,
+      int itemCount,
+      boolean hasBase,
+      int baseWork,
+      int baseTotalXp) {}
 
   /**
    * The exact partition search grows exponentially (approximately O(3^n)). Keep the upper bound
@@ -38,14 +44,49 @@ public final class EnchantmentOptimizer {
   }
 
   public static CompletableFuture<OptimizationResult> optimizeAsync(
-      String itemId, List<EnchantmentEntry> entries, OptimizeMode mode) {
+      String itemId,
+      List<EnchantmentEntry> entries,
+      OptimizeMode mode,
+      int initialWork,
+      List<EnchantmentEntry> baseEnchants) {
+    return optimizeAsync(itemId, entries, mode, initialWork, baseEnchants, Map.of());
+  }
+
+  public static CompletableFuture<OptimizationResult> optimizeAsync(
+      String itemId,
+      List<EnchantmentEntry> entries,
+      OptimizeMode mode,
+      int initialWork,
+      List<EnchantmentEntry> baseEnchants,
+      Map<String, Integer> bookInitialWorks) {
     List<EnchantmentEntry> snapshot =
         entries == null ? null : Collections.unmodifiableList(new ArrayList<>(entries));
-    return CompletableFuture.supplyAsync(() -> optimize(itemId, snapshot, mode));
+    List<EnchantmentEntry> baseSnapshot =
+        baseEnchants == null
+            ? List.of()
+            : Collections.unmodifiableList(new ArrayList<>(baseEnchants));
+    Map<String, Integer> bookWorksSnapshot =
+        bookInitialWorks == null ? Map.of() : Map.copyOf(bookInitialWorks);
+    return CompletableFuture.supplyAsync(
+        () -> optimize(itemId, snapshot, mode, initialWork, baseSnapshot, bookWorksSnapshot));
   }
 
   public static OptimizationResult optimize(
-      String itemId, List<EnchantmentEntry> entries, OptimizeMode mode) {
+      String itemId,
+      List<EnchantmentEntry> entries,
+      OptimizeMode mode,
+      int initialWork,
+      List<EnchantmentEntry> baseEnchants) {
+    return optimize(itemId, entries, mode, initialWork, baseEnchants, Map.of());
+  }
+
+  public static OptimizationResult optimize(
+      String itemId,
+      List<EnchantmentEntry> entries,
+      OptimizeMode mode,
+      int initialWork,
+      List<EnchantmentEntry> baseEnchants,
+      Map<String, Integer> bookInitialWorks) {
     if (entries == null || entries.isEmpty()) {
       return OptimizationResult.failure("gui.enchantment-order-tool.error.no_enchantments");
     }
@@ -66,6 +107,7 @@ public final class EnchantmentOptimizer {
 
     List<MergeNode> bookObjs = new ArrayList<>(entries.size());
     Set<String> seenEnchantments = new HashSet<>();
+    boolean anyBookHasWork = false;
     for (EnchantmentEntry entry : entries) {
       if (entry == null || entry.id() == null || entry.id().isBlank()) {
         return OptimizationResult.failure("gui.enchantment-order-tool.error.invalid_enchantment");
@@ -81,39 +123,92 @@ public final class EnchantmentOptimizer {
       int lvl = Math.max(1, Math.min(entry.level(), def.levelMax()));
       int value = lvl * def.weight();
       String label = def.localizedName() + " " + EnchantmentData.toRoman(lvl);
+      int bookWork =
+          bookInitialWorks == null ? 0 : Math.max(0, bookInitialWorks.getOrDefault(def.id(), 0));
+      if (bookWork > 0) {
+        anyBookHasWork = true;
+      }
       bookObjs.add(
-          MergeNode.bookLeaf(def.mask(), value, label, new EnchantmentEntry(def.id(), lvl)));
+          MergeNode.bookLeaf(
+              def.mask(), value, label, Set.of(new EnchantmentEntry(def.id(), lvl)), bookWork));
     }
 
     if (bookObjs.isEmpty()) {
       return OptimizationResult.failure("gui.enchantment-order-tool.error.no_valid_enchantments");
     }
 
-    // Find most expensive book (same pre-pinning heuristic as work.js)
-    int mostExpensiveIdx = findMostExpensiveIndex(bookObjs);
-    MergeNode baseItem;
+    int safeInitialWork = isBookMode ? 0 : Math.max(0, initialWork);
+    List<MergeNode> allNodes = new ArrayList<>(bookObjs.size() + 1);
+
     if (isBookMode) {
-      MergeNode chosen = bookObjs.remove(mostExpensiveIdx);
-      baseItem =
-          MergeNode.baseItem(
-              "book_base", chosen.enchantMask, chosen.value, chosen.leafLabel, chosen.enchantments);
-      mostExpensiveIdx = findMostExpensiveIndex(bookObjs);
+      if (anyBookHasWork) {
+        allNodes.addAll(bookObjs);
+      } else {
+        int mostExpensiveIdx = findMostExpensiveIndex(bookObjs);
+        MergeNode chosen = bookObjs.remove(mostExpensiveIdx);
+        MergeNode baseItem =
+            MergeNode.baseItem(
+                "book_base",
+                chosen.enchantMask,
+                chosen.value,
+                chosen.leafLabel,
+                chosen.enchantments);
+        mostExpensiveIdx = findMostExpensiveIndex(bookObjs);
+        MergeNode firstBook = bookObjs.remove(mostExpensiveIdx);
+        MergeNode mergedFirst = MergeNode.merge(baseItem, firstBook, MAXIMUM_MERGE_LEVELS);
+        if (mergedFirst == null) {
+          return OptimizationResult.failure("gui.enchantment-order-tool.error.too_expensive_base");
+        }
+        allNodes.addAll(bookObjs);
+        allNodes.add(mergedFirst);
+      }
     } else {
+      long baseMask = 0L;
+      int baseValue = 0;
+      Set<EnchantmentEntry> baseSet = new LinkedHashSet<>();
+      if (baseEnchants != null) {
+        for (EnchantmentEntry existing : baseEnchants) {
+          EnchantDef def = EnchantmentData.getEnchant(existing.id()).orElse(null);
+          if (def == null) continue;
+          int lvl = Math.max(1, Math.min(existing.level(), def.levelMax()));
+          baseMask |= def.mask();
+          baseValue += lvl * def.weight();
+          baseSet.add(new EnchantmentEntry(def.id(), lvl));
+        }
+      }
       String itemName =
           EnchantmentData.getItem(itemId)
               .map(EnchantmentData.ItemDef::localizedName)
               .orElse(itemId);
-      baseItem = MergeNode.baseItem("item", 0L, 0, itemName);
-    }
+      if (!baseSet.isEmpty()) {
+        List<String> existingLabels = new ArrayList<>(baseSet.size());
+        for (EnchantmentEntry existing : baseSet) {
+          EnchantDef def = EnchantmentData.getEnchant(existing.id()).orElse(null);
+          if (def == null) continue;
+          existingLabels.add(def.localizedName() + " " + EnchantmentData.toRoman(existing.level()));
+        }
+        if (!existingLabels.isEmpty()) {
+          itemName = itemName + " (" + String.join(", ", existingLabels) + ")";
+        }
+      }
+      MergeNode baseItem =
+          MergeNode.baseItem("item", baseMask, baseValue, itemName, baseSet, safeInitialWork);
 
-    MergeNode firstBook = bookObjs.remove(mostExpensiveIdx);
-    MergeNode mergedFirst = MergeNode.merge(baseItem, firstBook, MAXIMUM_MERGE_LEVELS);
-    if (mergedFirst == null) {
-      return OptimizationResult.failure("gui.enchantment-order-tool.error.too_expensive_base");
+      if (safeInitialWork > 0 || anyBookHasWork) {
+        // Skip pre-pinning when the base item or any book already has prior work.
+        allNodes.addAll(bookObjs);
+        allNodes.add(baseItem);
+      } else {
+        int mostExpensiveIdx = findMostExpensiveIndex(bookObjs);
+        MergeNode firstBook = bookObjs.remove(mostExpensiveIdx);
+        MergeNode mergedFirst = MergeNode.merge(baseItem, firstBook, MAXIMUM_MERGE_LEVELS);
+        if (mergedFirst == null) {
+          return OptimizationResult.failure("gui.enchantment-order-tool.error.too_expensive_base");
+        }
+        allNodes.addAll(bookObjs);
+        allNodes.add(mergedFirst);
+      }
     }
-
-    List<MergeNode> allNodes = new ArrayList<>(bookObjs);
-    allNodes.add(mergedFirst);
 
     Map<MemoKey, Map<Integer, MergeNode>> memo = new HashMap<>();
     Map<Integer, MergeNode> candidates = cheapestFromList(allNodes, memo);
@@ -160,28 +255,25 @@ public final class EnchantmentOptimizer {
     return best;
   }
 
-  private static long combinedMask(List<MergeNode> items) {
-    long mask = 0L;
-    for (MergeNode node : items) {
-      mask |= node.enchantMask;
-    }
-    return mask;
-  }
-
   private static MemoKey memoKey(List<MergeNode> items) {
+    long combined = 0L;
+    long bookMask = 0L;
     long baseMask = 0L;
     int baseWork = -1;
     int baseTotalXp = -1;
     boolean hasBase = false;
     for (MergeNode node : items) {
+      combined |= node.enchantMask;
       if (!"book".equals(node.namespace)) {
         hasBase = true;
         baseMask |= node.enchantMask;
         baseWork = node.work;
         baseTotalXp = node.totalXp;
+      } else {
+        bookMask |= node.enchantMask;
       }
     }
-    return new MemoKey(combinedMask(items), baseMask, hasBase, baseWork, baseTotalXp);
+    return new MemoKey(combined, bookMask, baseMask, items.size(), hasBase, baseWork, baseTotalXp);
   }
 
   private static Map<Integer, MergeNode> cheapestFromList(

@@ -285,7 +285,12 @@ public class EnchantmentOrderScreen extends Screen {
     OptimizeMode mode = state.mode;
     PlannerState.CalculationToken token = state.beginCalculation();
 
-    EnchantmentOptimizer.optimizeAsync(itemId, entries, mode)
+    int initialWork = state.baseItemWork;
+    List<EnchantmentEntry> baseEnchants = state.baseItemEnchants;
+    Map<String, Integer> bookInitialWorks = state.bookInitialWorks;
+
+    EnchantmentOptimizer.optimizeAsync(
+            itemId, entries, mode, initialWork, baseEnchants, bookInitialWorks)
         .exceptionally(
             error -> OptimizationResult.failure("gui.enchantment-order-tool.calculation_error"))
         .thenAccept(result ->

@@ -1,5 +1,7 @@
 package by.scarsdy.enchantmentordertool.optimizer;
 
+import by.scarsdy.enchantmentordertool.data.EnchantmentData;
+import by.scarsdy.enchantmentordertool.data.EnchantmentData.EnchantDef;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -47,25 +49,42 @@ public final class MergeNode {
   }
 
   public static MergeNode baseItem(String namespace, long mask, int value, String label) {
-    return baseItem(namespace, mask, value, label, Set.of());
+    return baseItem(namespace, mask, value, label, Set.of(), 0);
   }
 
   public static MergeNode baseItem(
       String namespace, long mask, int value, String label, Set<EnchantmentEntry> enchantments) {
-    return new MergeNode(namespace, mask, value, 0, 0, 0, 0, null, null, label, enchantments);
+    return baseItem(namespace, mask, value, label, enchantments, 0);
+  }
+
+  public static MergeNode baseItem(
+      String namespace,
+      long mask,
+      int value,
+      String label,
+      Set<EnchantmentEntry> enchantments,
+      int initialWork) {
+    return new MergeNode(
+        namespace, mask, value, Math.max(0, initialWork), 0, 0, 0, null, null, label, enchantments);
   }
 
   public static MergeNode bookLeaf(long mask, int value, String label) {
-    return bookLeaf(mask, value, label, Set.of());
+    return bookLeaf(mask, value, label, Set.of(), 0);
   }
 
   public static MergeNode bookLeaf(long mask, int value, String label, EnchantmentEntry entry) {
-    return new MergeNode("book", mask, value, 0, 0, 0, 0, null, null, label, Set.of(entry));
+    return bookLeaf(mask, value, label, Set.of(entry), 0);
   }
 
   public static MergeNode bookLeaf(
       long mask, int value, String label, Set<EnchantmentEntry> enchantments) {
-    return new MergeNode("book", mask, value, 0, 0, 0, 0, null, null, label, enchantments);
+    return bookLeaf(mask, value, label, enchantments, 0);
+  }
+
+  public static MergeNode bookLeaf(
+      long mask, int value, String label, Set<EnchantmentEntry> enchantments, int initialWork) {
+    return new MergeNode(
+        "book", mask, value, Math.max(0, initialWork), 0, 0, 0, null, null, label, enchantments);
   }
 
   public static MergeNode merge(MergeNode left, MergeNode right, int maxMergeLevels) {
@@ -78,7 +97,52 @@ public final class MergeNode {
     if (leftPenalty > maxMergeLevels || rightPenalty > maxMergeLevels) {
       return null;
     }
-    long mergeCost = (long) right.value + leftPenalty + rightPenalty;
+
+    boolean hasOverlap = (left.enchantMask & right.enchantMask) != 0;
+    long sacrificeCost;
+    Set<EnchantmentEntry> mergedEnchants;
+    long combinedValue;
+
+    if (!hasOverlap) {
+      sacrificeCost = right.value;
+      mergedEnchants = mergeEnchantments(left.enchantments, right.enchantments);
+      combinedValue = (long) left.value + right.value;
+    } else {
+      Map<String, Integer> leftMap = toLevelMap(left.enchantments);
+      Map<String, Integer> resultMap = new LinkedHashMap<>(leftMap);
+      sacrificeCost = 0L;
+
+      for (EnchantmentEntry entry : right.enchantments) {
+        EnchantDef def = EnchantmentData.getEnchant(entry.id()).orElse(null);
+        if (def == null) continue;
+
+        int rightLevel = Math.max(1, Math.min(entry.level(), def.levelMax()));
+        Integer leftLevel = leftMap.get(entry.id());
+        int finalLevel;
+        if (leftLevel == null) {
+          finalLevel = rightLevel;
+        } else if (leftLevel == rightLevel) {
+          finalLevel = Math.min(leftLevel + 1, def.levelMax());
+        } else {
+          finalLevel = Math.max(leftLevel, rightLevel);
+        }
+        sacrificeCost += (long) finalLevel * def.weight();
+        resultMap.put(entry.id(), finalLevel);
+      }
+
+      Set<EnchantmentEntry> out = new LinkedHashSet<>(resultMap.size());
+      combinedValue = 0L;
+      for (var entry : resultMap.entrySet()) {
+        EnchantDef def = EnchantmentData.getEnchant(entry.getKey()).orElse(null);
+        if (def != null) {
+          combinedValue += (long) entry.getValue() * def.weight();
+        }
+        out.add(new EnchantmentEntry(entry.getKey(), entry.getValue()));
+      }
+      mergedEnchants = out;
+    }
+
+    long mergeCost = sacrificeCost + leftPenalty + rightPenalty;
     if (mergeCost > maxMergeLevels || mergeCost > Integer.MAX_VALUE) {
       return null;
     }
@@ -87,7 +151,6 @@ public final class MergeNode {
     int newWork = Math.max(left.work, right.work) + 1;
     int stepXp = EnchantmentOptimizer.experience(cost);
     long cumulativeXp = (long) left.totalXp + right.totalXp + stepXp;
-    long combinedValue = (long) left.value + right.value;
     if (cumulativeXp > Integer.MAX_VALUE || combinedValue > Integer.MAX_VALUE) {
       return null;
     }
@@ -108,7 +171,15 @@ public final class MergeNode {
         left,
         right,
         null,
-        mergeEnchantments(left.enchantments, right.enchantments));
+        mergedEnchants);
+  }
+
+  private static Map<String, Integer> toLevelMap(Set<EnchantmentEntry> entries) {
+    Map<String, Integer> map = new LinkedHashMap<>(entries.size());
+    for (EnchantmentEntry entry : entries) {
+      map.merge(entry.id(), entry.level(), Math::max);
+    }
+    return map;
   }
 
   private static Set<EnchantmentEntry> mergeEnchantments(
