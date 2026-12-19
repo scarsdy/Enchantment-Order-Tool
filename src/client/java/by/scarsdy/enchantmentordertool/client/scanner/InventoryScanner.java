@@ -197,6 +197,8 @@ public final class InventoryScanner {
     for (Map.Entry<String, Integer> book : bookEnchants.entrySet()) {
       String enchantId = book.getKey();
       if (!compatible.contains(enchantId)) continue;
+      if (conflictsWithExisting(enchantId, candidate.enchants().keySet())) continue;
+
       int existingLevel = candidate.enchants().getOrDefault(enchantId, 0);
       int bookLevel = book.getValue();
       EnchantDef def = EnchantmentData.getEnchant(enchantId).orElse(null);
@@ -207,6 +209,15 @@ public final class InventoryScanner {
       }
     }
     return count;
+  }
+
+  private static boolean conflictsWithExisting(String candidateId, Set<String> existingIds) {
+    for (String existingId : existingIds) {
+      if (EnchantmentData.areIncompatible(existingId, candidateId)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static void collectEnchants(ItemStack stack, Map<String, Integer> target) {
@@ -281,6 +292,7 @@ public final class InventoryScanner {
     if (repairCost <= 0) {
       return 0;
     }
-    return 31 - Integer.numberOfLeadingZeros(repairCost + 1);
+    long adjusted = (long) repairCost + 1L;
+    return 63 - Long.numberOfLeadingZeros(adjusted);
   }
 }

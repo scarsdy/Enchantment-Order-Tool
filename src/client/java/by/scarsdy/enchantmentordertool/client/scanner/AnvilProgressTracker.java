@@ -76,6 +76,8 @@ public final class AnvilProgressTracker {
 
     boolean leftIsBook = left.is(Items.ENCHANTED_BOOK);
     boolean rightIsBook = right.is(Items.ENCHANTED_BOOK);
+    String leftItemId = leftIsBook ? null : InventoryScanner.resolveEnchantableItemId(left);
+    String rightItemId = rightIsBook ? null : InventoryScanner.resolveEnchantableItemId(right);
     Set<EnchantmentEntry> leftEnchants = AnvilOverlayRenderer.extractEnchantEntries(left);
     Set<EnchantmentEntry> rightEnchants = AnvilOverlayRenderer.extractEnchantEntries(right);
 
@@ -84,22 +86,16 @@ public final class AnvilProgressTracker {
       if (state.completedSteps.contains(step.stepNumber())) continue;
       if (step.leftIsBook() != leftIsBook || step.rightIsBook() != rightIsBook) continue;
 
-      if (matchesSide(step.leftEnchants(), leftIsBook, leftEnchants)
-          && matchesSide(step.rightEnchants(), rightIsBook, rightEnchants)) {
+      if (matchesSide(
+              step.leftEnchants(), leftIsBook, leftEnchants, leftItemId, state.selectedItemId)
+          && matchesSide(
+              step.rightEnchants(),
+              rightIsBook,
+              rightEnchants,
+              rightItemId,
+              state.selectedItemId)) {
         matched = step;
         break;
-      }
-    }
-
-    // Fallback: if the player deviates slightly on a custom book, advance the first pending step
-    // matching the same left/right item types.
-    if (matched == null) {
-      for (MergeStep step : plan.steps()) {
-        if (state.completedSteps.contains(step.stepNumber())) continue;
-        if (step.leftIsBook() == leftIsBook && step.rightIsBook() == rightIsBook) {
-          matched = step;
-          break;
-        }
       }
     }
 
@@ -119,11 +115,20 @@ public final class AnvilProgressTracker {
   }
 
   private static boolean matchesSide(
-      Set<EnchantmentEntry> expected, boolean isBook, Set<EnchantmentEntry> actual) {
-    if (!isBook) {
-      return true;
+      Set<EnchantmentEntry> expected,
+      boolean isBook,
+      Set<EnchantmentEntry> actual,
+      String itemId,
+      String selectedItemId) {
+    if (isBook) {
+      return actual.equals(expected);
     }
-    return actual.equals(expected);
+    if (itemId == null || !itemId.equals(selectedItemId)) {
+      return false;
+    }
+    // Keep unenchanted manual-plan steps permissive on the base item side while requiring exact
+    // enchantments once the step expects them.
+    return expected.isEmpty() || actual.equals(expected);
   }
 
   private static void reset() {

@@ -158,7 +158,7 @@ public final class PlannerState {
       boolean canUpgrade = def != null && existingLevel == level && level < def.levelMax();
       if (existingLevel >= level && !canUpgrade) continue;
 
-      if (!allowIncompatible && hasConflictWithSelection(enchantId)) continue;
+      if (!allowIncompatible && hasConflictWithCurrentItem(enchantId)) continue;
       selectedEnchantLevels.put(enchantId, level);
     }
 
@@ -178,9 +178,63 @@ public final class PlannerState {
     return selectedEnchantLevels.size();
   }
 
-  private boolean hasConflictWithSelection(String candidateId) {
-    for (String chosenId : selectedEnchantLevels.keySet()) {
+  public boolean hasConflictWithCurrentItem(String candidateId) {
+    return conflictsWith(candidateId, selectedEnchantLevels.keySet());
+  }
+
+  /**
+   * Removes selections that are incompatible with the item type, existing base enchantments, or
+   * earlier entries when allowIncompatible is turned off.
+   */
+  public int pruneIncompatibleSelections() {
+    if (selectedEnchantLevels.isEmpty()) {
+      return 0;
+    }
+
+    Set<String> allowedIds = new HashSet<>();
+    for (var def : EnchantmentData.getCompatibleEnchants(selectedItemId, false)) {
+      allowedIds.add(def.id());
+    }
+
+    Map<String, Integer> kept = new LinkedHashMap<>();
+    int removed = 0;
+    for (var entry : selectedEnchantLevels.entrySet()) {
+      String candidateId = entry.getKey();
+      if (!allowedIds.contains(candidateId) || conflictsWith(candidateId, kept.keySet())) {
+        removed++;
+        continue;
+      }
+      kept.put(candidateId, entry.getValue());
+    }
+
+    if (removed == 0) {
+      return 0;
+    }
+
+    selectedEnchantLevels.clear();
+    selectedEnchantLevels.putAll(kept);
+    if (!bookInitialWorks.isEmpty()) {
+      Map<String, Integer> keptWorks = new LinkedHashMap<>();
+      for (var entry : bookInitialWorks.entrySet()) {
+        if (kept.containsKey(entry.getKey())) {
+          keptWorks.put(entry.getKey(), entry.getValue());
+        }
+      }
+      bookInitialWorks = Map.copyOf(keptWorks);
+    }
+
+    markDirty();
+    return removed;
+  }
+
+  private boolean conflictsWith(String candidateId, Set<String> chosenIds) {
+    for (String chosenId : chosenIds) {
       if (EnchantmentData.areIncompatible(chosenId, candidateId)) {
+        return true;
+      }
+    }
+    for (EnchantmentEntry existing : baseItemEnchants) {
+      if (EnchantmentData.areIncompatible(existing.id(), candidateId)) {
         return true;
       }
     }

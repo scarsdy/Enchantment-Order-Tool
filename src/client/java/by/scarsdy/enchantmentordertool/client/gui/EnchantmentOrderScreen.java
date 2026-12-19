@@ -244,10 +244,7 @@ public class EnchantmentOrderScreen extends Screen {
     if (state.allowIncompatible || state.selectedEnchantLevels().containsKey(def.id())) {
       return false;
     }
-    for (String chosen : state.selectedEnchantLevels().keySet()) {
-      if (EnchantmentData.areIncompatible(chosen, def.id())) return true;
-    }
-    return false;
+    return state.hasConflictWithCurrentItem(def.id());
   }
 
   private void runAutoScan() {
@@ -1100,6 +1097,9 @@ public class EnchantmentOrderScreen extends Screen {
     // Option toggles
     if (Theme.isInside(mx, my, incompatX, incompatY, incompatW, toggleH)) {
       state.allowIncompatible = !state.allowIncompatible;
+      if (!state.allowIncompatible) {
+        state.pruneIncompatibleSelections();
+      }
       enchantScroll = 0;
       playClick();
       return true;

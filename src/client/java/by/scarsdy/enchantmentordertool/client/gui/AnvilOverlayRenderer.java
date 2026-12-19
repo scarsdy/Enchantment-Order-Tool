@@ -8,12 +8,14 @@ import by.scarsdy.enchantmentordertool.optimizer.MergeStep;
 import by.scarsdy.enchantmentordertool.optimizer.OptimizationResult;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import java.util.LinkedHashSet;
+import java.util.Objects;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AnvilScreen;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -31,6 +33,10 @@ public final class AnvilOverlayRenderer {
   private static final int ANVIL_GUI_HEIGHT = 166;
   private static final int LEFT_HIGHLIGHT_FILL = 0x3338BDF8;
   private static final int RIGHT_HIGHLIGHT_FILL = 0x3334D399;
+  private static final ItemStack ENCHANTED_BOOK_ICON = new ItemStack(Items.ENCHANTED_BOOK);
+
+  private static String cachedItemId = null;
+  private static ItemStack cachedItemIcon = new ItemStack(Items.DIAMOND_SWORD);
 
   private AnvilOverlayRenderer() {}
 
@@ -144,10 +150,9 @@ public final class AnvilOverlayRenderer {
     Theme.drawPill(g, cardX + cardW - costW - 7, cardY + 5, costW, 13, Theme.SLOT_BG, costColor);
     g.text(font, costTxt, cardX + cardW - costW - 3, cardY + 8, costColor);
 
-    ItemStack leftIcon =
-        step.leftIsBook() ? new ItemStack(Items.ENCHANTED_BOOK) : resolveIcon(selectedItemId);
-    ItemStack rightIcon =
-        step.rightIsBook() ? new ItemStack(Items.ENCHANTED_BOOK) : resolveIcon(selectedItemId);
+    ItemStack targetIcon = resolveIcon(selectedItemId);
+    ItemStack leftIcon = step.leftIsBook() ? ENCHANTED_BOOK_ICON : targetIcon;
+    ItemStack rightIcon = step.rightIsBook() ? ENCHANTED_BOOK_ICON : targetIcon;
     int iconY = cardY + 21;
     g.item(leftIcon, cardX + 10, iconY);
     g.text(font, "+", cardX + 30, iconY + 4, Theme.TEXT_MUTED);
@@ -179,30 +184,35 @@ public final class AnvilOverlayRenderer {
       Set<EnchantmentEntry> expectedEnchants,
       String selectedItemId,
       Slot excluded) {
+    Slot bestSlot = null;
+    int bestRepairCost = Integer.MAX_VALUE;
+
     // Slots 0, 1, and 2 belong to the anvil itself; slots starting at 3 belong to the player's
     // inventory.
     for (int i = 3; i < menu.slots.size(); i++) {
       Slot slot = menu.slots.get(i);
       if (slot == excluded || !slot.hasItem()) continue;
-      if (matchesIngredient(slot.getItem(), isBook, expectedEnchants, selectedItemId)) {
-        return slot;
+
+      ItemStack stack = slot.getItem();
+      if (isBook) {
+        if (!stack.is(Items.ENCHANTED_BOOK)) continue;
+      } else {
+        String itemId = InventoryScanner.resolveEnchantableItemId(stack);
+        if (itemId == null || !itemId.equals(selectedItemId)) continue;
+      }
+
+      if (!extractEnchantEntries(stack).equals(expectedEnchants)) continue;
+
+      int repairCost = Math.max(0, stack.getOrDefault(DataComponents.REPAIR_COST, 0));
+      if (bestSlot == null || repairCost < bestRepairCost) {
+        bestSlot = slot;
+        bestRepairCost = repairCost;
+        if (repairCost == 0) {
+          return bestSlot;
+        }
       }
     }
-    return null;
-  }
-
-  private static boolean matchesIngredient(
-      ItemStack stack,
-      boolean expectBook,
-      Set<EnchantmentEntry> expectedEnchants,
-      String selectedItemId) {
-    if (expectBook) {
-      if (!stack.is(Items.ENCHANTED_BOOK)) return false;
-      return extractEnchantEntries(stack).equals(expectedEnchants);
-    }
-
-    String itemId = InventoryScanner.resolveEnchantableItemId(stack);
-    return itemId != null && itemId.equals(selectedItemId);
+    return bestSlot;
   }
 
   public static Set<EnchantmentEntry> extractEnchantEntries(ItemStack stack) {
@@ -237,10 +247,15 @@ public final class AnvilOverlayRenderer {
   }
 
   private static ItemStack resolveIcon(String itemId) {
-    return EnchantmentData.getItem(itemId)
-        .map(def -> Identifier.tryParse(def.minecraftItemId()))
-        .flatMap(BuiltInRegistries.ITEM::getOptional)
-        .map(ItemStack::new)
-        .orElseGet(() -> new ItemStack(Items.DIAMOND_SWORD));
+    if (!Objects.equals(cachedItemId, itemId)) {
+      cachedItemId = itemId;
+      cachedItemIcon =
+          EnchantmentData.getItem(itemId)
+              .map(def -> Identifier.tryParse(def.minecraftItemId()))
+              .flatMap(BuiltInRegistries.ITEM::getOptional)
+              .map(ItemStack::new)
+              .orElseGet(() -> new ItemStack(Items.DIAMOND_SWORD));
+    }
+    return cachedItemIcon;
   }
 }
