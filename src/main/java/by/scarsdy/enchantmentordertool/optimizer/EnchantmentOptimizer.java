@@ -378,8 +378,8 @@ public final class EnchantmentOptimizer {
   }
 
   /**
-   * Matches removeExpensiveCandidatesFromDictionary from work.js: iterates ascending by work count
-   * and keeps only strictly improving value candidates.
+   * Iterates ascending by work count and keeps only candidates with strictly lower cumulative XP.
+   * For the same subset of nodes, a higher work count is only useful in LEAST_XP mode.
    */
   private static Map<Integer, MergeNode> pruneCandidates(Map<Integer, MergeNode> dict) {
     if (dict.size() <= 1) {

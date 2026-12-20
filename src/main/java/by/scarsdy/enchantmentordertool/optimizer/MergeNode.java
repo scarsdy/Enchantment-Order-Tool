@@ -184,17 +184,9 @@ public final class MergeNode {
 
   private static Set<EnchantmentEntry> mergeEnchantments(
       Set<EnchantmentEntry> left, Set<EnchantmentEntry> right) {
-    Map<String, Integer> merged = new LinkedHashMap<>();
-    for (EnchantmentEntry entry : left) {
-      merged.merge(entry.id(), entry.level(), Math::max);
-    }
-    for (EnchantmentEntry entry : right) {
-      merged.merge(entry.id(), entry.level(), Math::max);
-    }
-    Set<EnchantmentEntry> out = new LinkedHashSet<>(merged.size());
-    for (var entry : merged.entrySet()) {
-      out.add(new EnchantmentEntry(entry.getKey(), entry.getValue()));
-    }
+    Set<EnchantmentEntry> out = new LinkedHashSet<>(left.size() + right.size());
+    out.addAll(left);
+    out.addAll(right);
     return out;
   }
 
@@ -224,8 +216,40 @@ public final class MergeNode {
 
   public String describeCompact() {
     if (isLeaf()) return leafLabel != null ? leafLabel : namespace;
-    ArrayList<String> parts = new ArrayList<>();
-    collectLabels(parts);
-    return String.join(" + ", parts);
+
+    List<String> enchantLabels = new ArrayList<>(enchantments.size());
+    for (EnchantmentEntry entry : enchantments) {
+      EnchantDef def = EnchantmentData.getEnchant(entry.id()).orElse(null);
+      if (def == null) continue;
+      enchantLabels.add(def.localizedName() + " " + EnchantmentData.toRoman(entry.level()));
+    }
+
+    if ("book".equals(namespace) || "book_base".equals(namespace)) {
+      return String.join(" + ", enchantLabels);
+    }
+
+    String baseName =
+        EnchantmentData.getItem(namespace)
+            .map(EnchantmentData.ItemDef::localizedName)
+            .orElseGet(() -> findBaseLeafLabel());
+    // Strip any "(...)" suffix from the original scanned label before adding the merged list.
+    int parenIdx = baseName.indexOf(" (");
+    if (parenIdx > 0) {
+      baseName = baseName.substring(0, parenIdx);
+    }
+    return enchantLabels.isEmpty()
+        ? baseName
+        : baseName + " (" + String.join(", ", enchantLabels) + ")";
+  }
+
+  private String findBaseLeafLabel() {
+    if (isLeaf()) return leafLabel != null ? leafLabel : namespace;
+    if (left != null && !"book".equals(left.namespace)) {
+      return left.findBaseLeafLabel();
+    }
+    if (right != null && !"book".equals(right.namespace)) {
+      return right.findBaseLeafLabel();
+    }
+    return namespace;
   }
 }

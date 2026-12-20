@@ -33,6 +33,8 @@ public final class AnvilOverlayRenderer {
   private static final int ANVIL_GUI_HEIGHT = 166;
   private static final int LEFT_HIGHLIGHT_FILL = 0x3338BDF8;
   private static final int RIGHT_HIGHLIGHT_FILL = 0x3334D399;
+  private static final int WRONG_SLOT_FILL = 0x33EF4444;
+  private static final int WRONG_SLOT_BORDER = 0xFFEF4444;
   private static final ItemStack ENCHANTED_BOOK_ICON = new ItemStack(Items.ENCHANTED_BOOK);
 
   private static String cachedItemId = null;
@@ -80,14 +82,45 @@ public final class AnvilOverlayRenderer {
     ItemStack anvilLeft = menu.getSlot(0).getItem();
     ItemStack anvilRight = menu.getSlot(1).getItem();
 
+    boolean leftEmpty = anvilLeft.isEmpty();
+    boolean rightEmpty = anvilRight.isEmpty();
+    boolean leftValid =
+        leftEmpty
+            || matchesStack(anvilLeft, step.leftIsBook(), step.leftEnchants(), selectedItemId);
+    boolean rightValid =
+        rightEmpty
+            || matchesStack(anvilRight, step.rightIsBook(), step.rightEnchants(), selectedItemId);
+
+    if (!leftValid) {
+      drawSlotHighlight(
+          g,
+          guiLeft + menu.getSlot(0).x,
+          guiTop + menu.getSlot(0).y,
+          WRONG_SLOT_FILL,
+          WRONG_SLOT_BORDER);
+    }
+    if (!rightValid) {
+      drawSlotHighlight(
+          g,
+          guiLeft + menu.getSlot(1).x,
+          guiTop + menu.getSlot(1).y,
+          WRONG_SLOT_FILL,
+          WRONG_SLOT_BORDER);
+    }
+
+    // Do not guide the player to fill the other anvil slot while an incorrect item is placed.
+    if (!leftValid || !rightValid) {
+      return;
+    }
+
     Slot leftMatch = null;
     Slot rightMatch = null;
 
-    if (anvilLeft.isEmpty()) {
+    if (leftEmpty) {
       leftMatch =
           findInventorySlot(menu, step.leftIsBook(), step.leftEnchants(), selectedItemId, null);
     }
-    if (anvilRight.isEmpty()) {
+    if (rightEmpty) {
       rightMatch =
           findInventorySlot(
               menu, step.rightIsBook(), step.rightEnchants(), selectedItemId, leftMatch);
@@ -194,14 +227,7 @@ public final class AnvilOverlayRenderer {
       if (slot == excluded || !slot.hasItem()) continue;
 
       ItemStack stack = slot.getItem();
-      if (isBook) {
-        if (!stack.is(Items.ENCHANTED_BOOK)) continue;
-      } else {
-        String itemId = InventoryScanner.resolveEnchantableItemId(stack);
-        if (itemId == null || !itemId.equals(selectedItemId)) continue;
-      }
-
-      if (!extractEnchantEntries(stack).equals(expectedEnchants)) continue;
+      if (!matchesStack(stack, isBook, expectedEnchants, selectedItemId)) continue;
 
       int repairCost = Math.max(0, stack.getOrDefault(DataComponents.REPAIR_COST, 0));
       if (bestSlot == null || repairCost < bestRepairCost) {
@@ -213,6 +239,21 @@ public final class AnvilOverlayRenderer {
       }
     }
     return bestSlot;
+  }
+
+  private static boolean matchesStack(
+      ItemStack stack,
+      boolean isBook,
+      Set<EnchantmentEntry> expectedEnchants,
+      String selectedItemId) {
+    if (stack.isEmpty()) return false;
+    if (isBook) {
+      if (!stack.is(Items.ENCHANTED_BOOK)) return false;
+    } else {
+      String itemId = InventoryScanner.resolveEnchantableItemId(stack);
+      if (itemId == null || !itemId.equals(selectedItemId)) return false;
+    }
+    return extractEnchantEntries(stack).equals(expectedEnchants);
   }
 
   public static Set<EnchantmentEntry> extractEnchantEntries(ItemStack stack) {

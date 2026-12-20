@@ -578,7 +578,7 @@ public class EnchantmentOrderScreen extends Screen {
     } else {
       List<SelectedChip> chips = buildSelectedChipLayout(trayTop);
       int visibleRows = 3;
-      int totalRows = chips.stream().mapToInt(SelectedChip::row).max().orElse(-1) + 1;
+      int totalRows = chips.isEmpty() ? 0 : chips.getLast().row() + 1;
       selectedScrollRows =
           Math.max(0, Math.min(selectedScrollRows, Math.max(0, totalRows - visibleRows)));
       for (SelectedChip chip : chips) {
@@ -1197,7 +1197,7 @@ public class EnchantmentOrderScreen extends Screen {
         && Theme.isInside(mx, my, col2X + 6, trayTop, col2W - 12, trayH)) {
       List<SelectedChip> chips = buildSelectedChipLayout(trayTop);
       int visibleRows = 3;
-      int totalRows = chips.stream().mapToInt(SelectedChip::row).max().orElse(-1) + 1;
+      int totalRows = chips.isEmpty() ? 0 : chips.getLast().row() + 1;
       selectedScrollRows =
           Math.max(0, Math.min(selectedScrollRows, Math.max(0, totalRows - visibleRows)));
 
@@ -1210,7 +1210,7 @@ public class EnchantmentOrderScreen extends Screen {
           state.removeEnchantment(chip.id());
           // Clamp scroll immediately in case removing this chip shrinks the tray row count.
           List<SelectedChip> remaining = buildSelectedChipLayout(trayTop);
-          int remainingRows = remaining.stream().mapToInt(SelectedChip::row).max().orElse(-1) + 1;
+          int remainingRows = remaining.isEmpty() ? 0 : remaining.getLast().row() + 1;
           selectedScrollRows =
               Math.max(0, Math.min(selectedScrollRows, Math.max(0, remainingRows - visibleRows)));
           playClick();
@@ -1234,7 +1234,7 @@ public class EnchantmentOrderScreen extends Screen {
       int trayTop = bodyBottom - 78 - 4;
       if (mouseY >= trayTop) {
         List<SelectedChip> chips = buildSelectedChipLayout(trayTop);
-        int totalRows = chips.stream().mapToInt(SelectedChip::row).max().orElse(-1) + 1;
+        int totalRows = chips.isEmpty() ? 0 : chips.getLast().row() + 1;
         selectedScrollRows =
             Math.max(0, Math.min(Math.max(0, totalRows - 3), selectedScrollRows + delta));
       } else {

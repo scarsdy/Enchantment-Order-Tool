@@ -5,11 +5,9 @@ import by.scarsdy.enchantmentordertool.data.EnchantmentData.EnchantDef;
 import by.scarsdy.enchantmentordertool.data.EnchantmentData.ItemDef;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Holder;
@@ -188,30 +186,26 @@ public final class InventoryScanner {
   private static int countUsefulBooks(ItemCandidate candidate, Map<String, Integer> bookEnchants) {
     if (bookEnchants.isEmpty()) return 0;
 
-    Set<String> compatible = new HashSet<>();
-    for (EnchantDef def : EnchantmentData.getCompatibleEnchants(candidate.itemId(), false)) {
-      compatible.add(def.id());
-    }
-
-    int count = 0;
+    List<String> acceptedBookIds = new ArrayList<>();
     for (Map.Entry<String, Integer> book : bookEnchants.entrySet()) {
       String enchantId = book.getKey();
-      if (!compatible.contains(enchantId)) continue;
+      EnchantDef def = EnchantmentData.getEnchant(enchantId).orElse(null);
+      if (def == null || !def.items().contains(candidate.itemId())) continue;
       if (conflictsWithExisting(enchantId, candidate.enchants().keySet())) continue;
+      // Match applyScan's selection order so mutually exclusive books aren't double-counted.
+      if (conflictsWithExisting(enchantId, acceptedBookIds)) continue;
 
       int existingLevel = candidate.enchants().getOrDefault(enchantId, 0);
       int bookLevel = book.getValue();
-      EnchantDef def = EnchantmentData.getEnchant(enchantId).orElse(null);
-      boolean canUpgrade =
-          def != null && bookLevel == existingLevel && existingLevel < def.levelMax();
+      boolean canUpgrade = bookLevel == existingLevel && existingLevel < def.levelMax();
       if (bookLevel > existingLevel || canUpgrade) {
-        count++;
+        acceptedBookIds.add(enchantId);
       }
     }
-    return count;
+    return acceptedBookIds.size();
   }
 
-  private static boolean conflictsWithExisting(String candidateId, Set<String> existingIds) {
+  private static boolean conflictsWithExisting(String candidateId, Iterable<String> existingIds) {
     for (String existingId : existingIds) {
       if (EnchantmentData.areIncompatible(existingId, candidateId)) {
         return true;

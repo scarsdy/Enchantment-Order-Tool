@@ -47,10 +47,11 @@ This mod is a Java port of [Minecraft Enchantment Ordering Tool](https://iamcal.
   - Visual scrollbars and native UI/anvil/XP sound feedback.
   - Tooltips to help users understand the purpose of each function.
   - **Automatic steps tracking**: merge steps are checked off automatically with a green highlight and sound as you combine them on the anvil. Once all steps are finished, the planner resets automatically for your next use.
-- **Anvil integration and overlay***:
+- **Anvil integration and overlay**:
   - Adds a compact **Order** button right next to the Anvil GUI.
   - Displays a **step card** alongside the anvil showing the next pending step, icons, and XP cost.
   - Highlights matching items and enchantments directly in your inventory and the target anvil slots.
+  - Highlights wrong items in anvil slots and pause highlighting for the other slot until matching items are found again.
 - **Persistent state**: your selected item, enchantments, calculated plan, and completed steps stay saved when you close and reopen the screen.
 - Works in singleplayer and multiplayer servers without server-side installation.
 - Support for translations
