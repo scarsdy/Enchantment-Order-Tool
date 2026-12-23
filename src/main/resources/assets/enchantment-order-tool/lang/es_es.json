@@ -1,6 +1,6 @@
 {
   "key.enchantment-order-tool.open": "Abrir Enchantment Order Tool",
-  "key.categories.enchantment-order-tool": "Enchantment Order Tool",
+  "key.category.enchantment-order-tool.main": "Ordenador de Encantamientos",
   "gui.enchantment-order-tool.title": "Ordenador de Encantamientos",
   "gui.enchantment-order-tool.subtitle": "%s  •  %d encantamientos",
   "gui.enchantment-order-tool.anvil_button": "Orden",

@@ -8,15 +8,12 @@
 		"scarsdy"
 	],
 	"contact": {
-		"sources": "https://github.com/scarsdy/"
+		"sources": "https://github.com/scarsdy/Enchantment-Order-Tool"
 	},
 	"license": "MIT License",
 	"icon": "assets/enchantment-order-tool/icon.png",
 	"environment": "client",
 	"entrypoints": {
-		"main": [
-			"by.scarsdy.enchantmentordertool.EnchantmentOrderTool"
-		],
 		"client": [
 			"by.scarsdy.enchantmentordertool.client.EnchantmentOrderToolClient"
 		]

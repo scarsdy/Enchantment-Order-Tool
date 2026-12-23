@@ -34,7 +34,6 @@ public final class AnvilOverlayRenderer {
   private static final int LEFT_HIGHLIGHT_FILL = 0x3338BDF8;
   private static final int RIGHT_HIGHLIGHT_FILL = 0x3334D399;
   private static final int WRONG_SLOT_FILL = 0x33EF4444;
-  private static final int WRONG_SLOT_BORDER = 0xFFEF4444;
   private static final ItemStack ENCHANTED_BOOK_ICON = new ItemStack(Items.ENCHANTED_BOOK);
 
   private static String cachedItemId = null;
@@ -97,7 +96,7 @@ public final class AnvilOverlayRenderer {
           guiLeft + menu.getSlot(0).x,
           guiTop + menu.getSlot(0).y,
           WRONG_SLOT_FILL,
-          WRONG_SLOT_BORDER);
+          Theme.DANGER);
     }
     if (!rightValid) {
       drawSlotHighlight(
@@ -105,7 +104,7 @@ public final class AnvilOverlayRenderer {
           guiLeft + menu.getSlot(1).x,
           guiTop + menu.getSlot(1).y,
           WRONG_SLOT_FILL,
-          WRONG_SLOT_BORDER);
+          Theme.DANGER);
     }
 
     // Do not guide the player to fill the other anvil slot while an incorrect item is placed.
@@ -253,12 +252,23 @@ public final class AnvilOverlayRenderer {
       String itemId = InventoryScanner.resolveEnchantableItemId(stack);
       if (itemId == null || !itemId.equals(selectedItemId)) return false;
     }
-    return extractEnchantEntries(stack).equals(expectedEnchants);
+    ItemEnchantments enchants = EnchantmentHelper.getEnchantmentsForCrafting(stack);
+    // Avoid allocating a LinkedHashSet per frame when the enchantment count cannot match.
+    if (enchants.size() != expectedEnchants.size()) {
+      return false;
+    }
+    if (expectedEnchants.isEmpty()) {
+      return true;
+    }
+    return extractEnchantEntries(enchants).equals(expectedEnchants);
   }
 
   public static Set<EnchantmentEntry> extractEnchantEntries(ItemStack stack) {
-    Set<EnchantmentEntry> entries = new LinkedHashSet<>();
-    ItemEnchantments enchants = EnchantmentHelper.getEnchantmentsForCrafting(stack);
+    return extractEnchantEntries(EnchantmentHelper.getEnchantmentsForCrafting(stack));
+  }
+
+  private static Set<EnchantmentEntry> extractEnchantEntries(ItemEnchantments enchants) {
+    Set<EnchantmentEntry> entries = new LinkedHashSet<>(enchants.size());
     for (Object2IntMap.Entry<Holder<Enchantment>> entry : enchants.entrySet()) {
       entry
           .getKey()

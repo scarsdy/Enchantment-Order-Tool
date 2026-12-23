@@ -197,13 +197,12 @@ public class EnchantmentOrderScreen extends Screen {
     return iconCache.computeIfAbsent(
         def.id(),
         k -> {
-          try {
-            Identifier id = Identifier.parse(def.minecraftItemId());
-            Item item = BuiltInRegistries.ITEM.getValue(id);
-            return new ItemStack(item == Items.AIR ? Items.ENCHANTED_BOOK : item);
-          } catch (Exception ignored) {
+          Identifier id = Identifier.tryParse(def.minecraftItemId());
+          if (id == null) {
             return new ItemStack(Items.ENCHANTED_BOOK);
           }
+          Item item = BuiltInRegistries.ITEM.getValue(id);
+          return new ItemStack(item == Items.AIR ? Items.ENCHANTED_BOOK : item);
         });
   }
 

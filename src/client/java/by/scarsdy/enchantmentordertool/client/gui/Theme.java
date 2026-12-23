@@ -8,14 +8,12 @@ public final class Theme {
   public static final int BACKDROP = 0xD8080A10;
   public static final int SHELL_BG = 0xF5111520;
   public static final int SHELL_BORDER = 0xFF283147;
-  public static final int SHELL_HIGHLIGHT = 0x33FFFFFF;
 
   public static final int PANEL_BG = 0xFF161B2A;
   public static final int PANEL_BORDER = 0xFF252E44;
   public static final int CARD_BG = 0xFF1C2235;
   public static final int CARD_HOVER = 0xFF252D45;
   public static final int CARD_ACTIVE = 0xFF2C1E4A;
-  public static final int CARD_ACTIVE_BDR = 0xFFA855F7;
 
   public static final int SLOT_BG = 0xFF111623;
   public static final int DONE_BG = 0xFF10261E;
@@ -26,6 +24,7 @@ public final class Theme {
   public static final int AMETHYST = 0xFFA855F7;
   public static final int AMETHYST_DARK = 0xFF6D28D9;
   public static final int AMETHYST_HOVER = 0xFF7C3AED;
+  public static final int CARD_ACTIVE_BDR = AMETHYST;
   public static final int CYAN = 0xFF38BDF8;
   public static final int EMERALD = 0xFF4ADE80;
   public static final int AMBER = 0xFFFBBF24;
@@ -43,31 +42,28 @@ public final class Theme {
 
   public static void drawCard(
       GuiGraphicsExtractor g, int x, int y, int w, int h, int bg, int border) {
-    g.fill(x, y, x + w, y + h, bg);
-
+    // Draw interior and 1px edges without overlap so translucent colors never double-blend.
+    g.fill(x + 1, y + 1, x + w - 1, y + h - 1, bg);
     g.fill(x, y, x + w, y + 1, border);
     g.fill(x, y + h - 1, x + w, y + h, border);
-    g.fill(x, y, x + 1, y + h, border);
-    g.fill(x + w - 1, y, x + w, y + h, border);
+    g.fill(x, y + 1, x + 1, y + h - 1, border);
+    g.fill(x + w - 1, y + 1, x + w, y + h - 1, border);
   }
 
   public static void drawElevatedCard(
       GuiGraphicsExtractor g, int x, int y, int w, int h, int bg, int border) {
     drawCard(g, x, y, w, h, bg, border);
-
     g.fill(x + 1, y + 1, x + w - 1, y + 2, 0x18FFFFFF);
   }
 
   public static void drawPill(
       GuiGraphicsExtractor g, int x, int y, int w, int h, int bg, int border) {
-    g.fill(x + 1, y, x + w - 1, y + h, bg);
-    g.fill(x, y + 1, x + w, y + h - 1, bg);
-    if (border != 0) {
-      g.fill(x + 1, y, x + w - 1, y + 1, border);
-      g.fill(x + 1, y + h - 1, x + w - 1, y + h, border);
-      g.fill(x, y + 1, x + 1, y + h - 1, border);
-      g.fill(x + w - 1, y + 1, x + w, y + h - 1, border);
-    }
+    int edgeColor = border != 0 ? border : bg;
+    g.fill(x + 1, y + 1, x + w - 1, y + h - 1, bg);
+    g.fill(x + 1, y, x + w - 1, y + 1, edgeColor);
+    g.fill(x + 1, y + h - 1, x + w - 1, y + h, edgeColor);
+    g.fill(x, y + 1, x + 1, y + h - 1, edgeColor);
+    g.fill(x + w - 1, y + 1, x + w, y + h - 1, edgeColor);
   }
 
   public static boolean isInside(double mx, double my, int x, int y, int w, int h) {
